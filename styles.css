@@ -139,3 +139,4 @@
 .member-status.off{color:#d9822b;opacity:1}
 tr.member-inactive td{opacity:.55}
 tr.member-inactive td.row-actions{opacity:1}
+.train-day strong+small+strong{margin-top:10px}.dashboard-train-day .train-time{display:block;font-style:normal;font-size:8px;font-weight:800;letter-spacing:.06em;color:var(--accent2);margin:10px 0 6px}.dashboard-train-day>span+.train-time{margin-top:0}
