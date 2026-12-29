@@ -1,6 +1,6 @@
 // Offline cache for the site's own files only. Database (Supabase) and CDN
 // requests always go straight to the network and are never stored.
-const CACHE = 'unbeerable-v80-lulunala-train';
+const CACHE = 'unbeerable-v81-train-lists';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './favicon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {
