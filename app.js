@@ -112,7 +112,7 @@ function updateTroopTypeCounts(){
  const known=document.getElementById('troopTypeKnown');if(known)known.textContent=(counts.tank+counts.air+counts.missile)+' classified';
 }
 function updateCount(){updateTroopTypeCounts();const act=activeMembers(),n=act.length,total=act.reduce((sum,m)=>sum+parseTHP(m.power),0),totalKills=act.reduce((sum,m)=>sum+(Number(m.kills)||0),0);document.getElementById('dashboardMemberCount').textContent=n+'/100';document.getElementById('dashboardMemberSlots').textContent=Math.max(0,100-n)+' open position'+(100-n===1?'':'s');const p=document.getElementById('dashboardTotalPower'),s=document.getElementById('dashboardTotalPowerSource');if(p)p.textContent=compactTHP(total);if(s)s.textContent=total?'Combined member THP':'No THP data';const k=document.getElementById('dashboardTotalKills');if(k)k.textContent=totalKills.toLocaleString();const ks=document.getElementById('dashboardTotalKillsSource');if(ks)ks.textContent=totalKills?'Combined member kills':'No kill data'}
-function renderMembers(){members=members.map(memberObj).filter(m=>m.name);const q=(document.getElementById('memberSearch').value||'').trim().toLowerCase();const sort=document.getElementById('memberSort')?.value||'thp',parseT1=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.').replace(/\s/g,'');const n=parseFloat(s.replace(/[^0-9.+-]/g,''));if(!Number.isFinite(n))return 0;return s.includes('b')?n*1e9:s.includes('m')?n*1e6:s.includes('k')?n*1e3:n},typeRank=v=>{const t=String(v||'').toLowerCase();return t.includes('tank')?0:t.includes('air')?1:(t.includes('missile')||t.includes('missilie'))?2:3};const rows=members.map((member,index)=>({member,index})).filter(x=>[x.member.name,x.member.power,x.member.t1,x.member.type,x.member.kills].some(v=>String(v).toLowerCase().includes(q))).sort((a,b)=>(a.member.active===false)-(b.member.active===false)||(sort==='kills'?(Number(b.member.kills)||0)-(Number(a.member.kills)||0)||parseTHP(b.member.power)-parseTHP(a.member.power):sort==='t1'?parseT1(b.member.t1)-parseT1(a.member.t1)||parseTHP(b.member.power)-parseTHP(a.member.power):sort==='type'?typeRank(a.member.type)-typeRank(b.member.type)||parseTHP(b.member.power)-parseTHP(a.member.power):parseTHP(b.member.power)-parseTHP(a.member.power)));document.querySelector('#memberTable tbody').innerHTML=rows.map(x=>`<tr class="${x.member.active===false?'member-inactive':''}"><td><strong>${esc(x.member.name)}</strong>${memberStatusTag(x.member)}</td><td>${esc(x.member.power||'—')}</td><td>${esc(x.member.t1||'—')}</td><td>${esc(x.member.type||'—')}</td><td>${x.member.kills!==''?Number(x.member.kills).toLocaleString():'—'}</td><td class="row-actions"><button class="mini-btn edit-member" data-key="${esc(memberKey(x.member))}">Edit</button><button class="mini-btn danger delete-member" data-key="${esc(memberKey(x.member))}">Delete</button></td></tr>`).join('');{const a=activeMembers().length,off=members.length-a;document.getElementById('memberCount').textContent=a+' active member'+(a===1?'':'s')+(off?' \u00b7 '+off+' inactive':'')}document.getElementById('visibleMemberCount').textContent=rows.length+' shown';document.getElementById('memberEmptyState').hidden=rows.length!==0;updateCount();document.querySelectorAll('.edit-member').forEach(b=>b.onclick=()=>openMember(b.dataset.key));document.querySelectorAll('.delete-member').forEach(b=>b.onclick=async()=>{const m=findMember(b.dataset.key);if(!m)return alert('That member was already changed or removed. The list has been refreshed.'),renderMembers();if(!confirm('Delete '+m.name+' from the roster?'))return;if(!cloudReady){members=members.filter(x=>x!==m);saveLocal();renderMembers();return}if(!m.id)return alert('Refresh the page and try again.');await rosterWrite('Deleted '+m.name+'.',async()=>{const r=await api('/rest/v1/alliance_members?id=eq.'+encodeURIComponent(m.id),{method:'DELETE',headers:{Prefer:'return=representation'}});if(!r?.length)throw Error(m.name+' was already removed by someone else.')})})}
+function renderMembers(){members=members.map(memberObj).filter(m=>m.name);const q=(document.getElementById('memberSearch').value||'').trim().toLowerCase();const sort=document.getElementById('memberSort')?.value||'thp',parseT1=v=>{const s=String(v||'').trim().toLowerCase().replace(',','.').replace(/\s/g,'');const n=parseFloat(s.replace(/[^0-9.+-]/g,''));if(!Number.isFinite(n))return 0;return s.includes('b')?n*1e9:s.includes('m')?n*1e6:s.includes('k')?n*1e3:n},typeRank=v=>{const t=String(v||'').toLowerCase();return t.includes('tank')?0:t.includes('air')?1:(t.includes('missile')||t.includes('missilie'))?2:3};const rows=members.map((member,index)=>({member,index})).filter(x=>[x.member.name,x.member.power,x.member.t1,x.member.type,x.member.kills].some(v=>String(v).toLowerCase().includes(q))).sort((a,b)=>(a.member.active===false)-(b.member.active===false)||(sort==='kills'?(Number(b.member.kills)||0)-(Number(a.member.kills)||0)||parseTHP(b.member.power)-parseTHP(a.member.power):sort==='t1'?parseT1(b.member.t1)-parseT1(a.member.t1)||parseTHP(b.member.power)-parseTHP(a.member.power):sort==='type'?typeRank(a.member.type)-typeRank(b.member.type)||parseTHP(b.member.power)-parseTHP(a.member.power):parseTHP(b.member.power)-parseTHP(a.member.power)));document.querySelector('#memberTable tbody').innerHTML=rows.map(x=>`<tr class="${x.member.active===false?'member-inactive':''}"><td><button type="button" class="member-link" data-progress="${esc(memberKey(x.member))}" title="Show progress">${esc(x.member.name)}</button>${memberStatusTag(x.member)}</td><td>${esc(x.member.power||'—')}</td><td>${esc(x.member.t1||'—')}</td><td>${esc(x.member.type||'—')}</td><td>${x.member.kills!==''?Number(x.member.kills).toLocaleString():'—'}</td><td class="row-actions"><button class="mini-btn edit-member" data-key="${esc(memberKey(x.member))}">Edit</button><button class="mini-btn danger delete-member" data-key="${esc(memberKey(x.member))}">Delete</button></td></tr>`).join('');{const a=activeMembers().length,off=members.length-a;document.getElementById('memberCount').textContent=a+' active member'+(a===1?'':'s')+(off?' \u00b7 '+off+' inactive':'')}document.getElementById('visibleMemberCount').textContent=rows.length+' shown';document.getElementById('memberEmptyState').hidden=rows.length!==0;updateCount();document.querySelectorAll('.edit-member').forEach(b=>b.onclick=()=>openMember(b.dataset.key));document.querySelectorAll('.delete-member').forEach(b=>b.onclick=async()=>{const m=findMember(b.dataset.key);if(!m)return alert('That member was already changed or removed. The list has been refreshed.'),renderMembers();if(!confirm('Delete '+m.name+' from the roster?'))return;if(!cloudReady){members=members.filter(x=>x!==m);saveLocal();renderMembers();return}if(!m.id)return alert('Refresh the page and try again.');await rosterWrite('Deleted '+m.name+'.',async()=>{const r=await api('/rest/v1/alliance_members?id=eq.'+encodeURIComponent(m.id),{method:'DELETE',headers:{Prefer:'return=representation'}});if(!r?.length)throw Error(m.name+' was already removed by someone else.')})})}
 function openMember(key=null){const found=key?findMember(key):null;if(key&&!found){renderMembers();return alert('That member was changed or removed by someone else. The list has been refreshed.')}editingKey=key;document.getElementById('memberModalTitle').textContent=key?'Edit member':'Add member';const m=found||memberObj({});document.getElementById('memberNameInput').value=m.name;document.getElementById('memberPowerInput').value=m.power;document.getElementById('memberT1Input').value=m.t1;document.getElementById('memberTypeInput').value=m.type;document.getElementById('memberKillsInput').value=m.kills;document.getElementById('memberModal').hidden=false}
 function closeMember(){document.getElementById('memberModal').hidden=true;editingKey=null}
 document.getElementById('addMemberBtn').onclick=()=>openMember();document.getElementById('closeMemberModal').onclick=closeMember;document.getElementById('cancelMemberBtn').onclick=closeMember;
@@ -476,4 +476,81 @@ function setDsMailMode(on){
  // keep the mail view in place when the roster re-renders (auto-refresh)
  const origSkip=renderDsSkip;renderDsSkip=function(){origSkip.apply(this,arguments);if(dsMailMode)setDsMailMode(true)};
  const origDs=renderDesertStorm;renderDesertStorm=function(){origDs.apply(this,arguments);if(dsMailMode)setDsMailMode(true)};
+})();
+
+// --- Member progress: pop-up per member + top list on the dashboard -----------
+// Data: public.member_progress_history (one point per member and day, saved by a
+// database trigger) and the function member_progress(p_days).
+(function setupMemberProgress(){
+ const METRICS={thp:{label:'THP',color:'var(--accent2)',fmt:compactTHP,cur:m=>parseTHP(m.power)},kills:{label:'Kills',color:'var(--green)',fmt:n=>Math.round(n).toLocaleString(),cur:m=>Number(m.kills)||0}};
+ const day=d=>new Date(d+'T12:00:00'),dayText=d=>day(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+ const pct=(from,to)=>{if(!(from>0))return '';const p=(to-from)/from*100,a=Math.abs(p);return (p>0?'+':p<0?'−':'')+a.toFixed(a>=100?0:1)+'%'};
+ const signed=(k,n)=>k==='thp'?signedCompact(n):(n>0?'+':n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString();
+
+ // pop-up -------------------------------------------------------------------
+ const box=document.createElement('div');box.className='modal-backdrop';box.id='progressModal';box.hidden=true;
+ box.innerHTML='<div class="modal progress-modal" role="dialog" aria-modal="true" aria-labelledby="progressTitle"><div class="modal-head"><div><span class="eyebrow accent">MEMBER PROGRESS</span><h3 id="progressTitle"></h3><div id="progressSub"></div></div><button type="button" class="modal-close" id="progressClose" aria-label="Close">×</button></div><div id="progressBody"></div></div>';
+ document.body.appendChild(box);
+ let openToken=0,lastFocus=null;
+ const close=()=>{if(box.hidden)return;box.hidden=true;openToken++;lastFocus?.isConnected&&lastFocus.focus()};
+ document.getElementById('progressClose').onclick=close;
+ box.addEventListener('click',e=>{if(e.target===box)close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+ function chart(k,pts){
+  const M=METRICS[k],W=window.innerWidth<560?320:600,H=170,L=16,R=16,T=34,B=30,t0=+day(pts[0].day),t1=+day(pts[pts.length-1].day),vals=pts.map(p=>p.v),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1;
+  const xy=pts.map(p=>[L+(+day(p.day)-t0)/(t1-t0||1)*(W-L-R),H-B-(p.v-min)/span*(H-T-B)]);
+  const line=xy.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ');
+  const many=pts.length>6;
+  return '<svg class="progress-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+M.label+' from '+dayText(pts[0].day)+' to '+dayText(pts[pts.length-1].day)+'" style="color:'+M.color+'"><polygon points="'+L+','+(H-B)+' '+line+' '+(W-R)+','+(H-B)+'" fill="currentColor" opacity=".1"/><polyline points="'+line+'" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+   +xy.map((p,i)=>{const edge=i===0||i===pts.length-1,anchor=i===0?'start':i===pts.length-1?'end':'middle',show=edge||!many;return '<g><circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4.5" fill="currentColor"/><circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="14" fill="transparent"><title>'+esc(dayText(pts[i].day)+': '+M.fmt(pts[i].v))+'</title></circle>'+(show?'<text x="'+p[0].toFixed(1)+'" y="'+(p[1]-12).toFixed(1)+'" text-anchor="'+anchor+'" class="progress-value">'+esc(compactTHP(pts[i].v))+'</text><text x="'+p[0].toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+anchor+'" class="progress-day">'+esc(dayText(pts[i].day))+'</text>':'')+'</g>'}).join('')+'</svg>';
+ }
+ function section(k,m,history){
+  const M=METRICS[k],now=M.cur(m),pts=history.filter(h=>Number(h[k])>0).map(h=>({day:h.day,v:Number(h[k])}));
+  const act=activeMembers().filter(x=>M.cur(x)>0),rank=m.active!==false&&now>0?act.filter(x=>M.cur(x)>now).length+1:0;
+  const delta=(label,from)=>{const d=pts[pts.length-1].v-from.v;return '<div><span>'+label+' '+esc(dayText(from.day))+'</span><strong class="'+growthClass(d)+'">'+signed(k,d)+'</strong><small class="'+growthClass(d)+'">'+(d?pct(from.v,pts[pts.length-1].v):'No change')+'</small></div>'};
+  let body;
+  if(pts.length<2)body='<div class="train-empty">'+(pts.length?'First measured '+esc(dayText(pts[0].day))+'. Progress shows after the next change.':'No '+M.label+' measured yet.')+'</div>';
+  else body='<div class="progress-deltas">'+delta('Since last sync,',pts[pts.length-2])+(pts.length>2?delta('Since start,',pts[0]):'')+'</div>'+chart(k,pts);
+  return '<section class="progress-section"><div class="progress-head"><div><span class="eyebrow">'+M.label.toUpperCase()+'</span><strong>'+(now>0?M.fmt(now):'—')+'</strong></div>'+(rank?'<span class="pill">#'+rank+' of '+act.length+'</span>':'')+'</div>'+body+'</section>';
+ }
+ async function openProgress(key){
+  const m=findMember(key);if(!m)return;
+  const token=++openToken,body=document.getElementById('progressBody');
+  lastFocus=document.activeElement;
+  document.getElementById('progressTitle').textContent=m.name;
+  document.getElementById('progressSub').innerHTML=memberStatusTag(m);
+  body.innerHTML='<div class="train-empty">Loading progress…</div>';
+  box.hidden=false;document.getElementById('progressClose').focus();
+  try{
+   if(!cloudReady||!m.id)throw Error('Not connected');
+   const h=await api('/rest/v1/member_progress_history?select=day,thp,kills&member_id=eq.'+encodeURIComponent(m.id)+'&order=day.desc&limit=400')||[];
+   if(token!==openToken)return;
+   h.reverse();body.innerHTML=section('thp',m,h)+section('kills',m,h);
+  }catch(e){console.warn('Member progress failed',e);if(token===openToken)body.innerHTML='<div class="train-empty">Progress is temporarily unavailable. Try again in a moment.</div>'}
+ }
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-progress]');if(b)openProgress(b.dataset.progress)});
+
+ // top list on the dashboard --------------------------------------------------
+ let metric='thp',rows=null,loadNo=0,loadedAt=0;
+ const list=document.getElementById('topProgressList'),period=document.getElementById('topProgressPeriod'),daysEl=document.getElementById('topProgressDays');
+ if(!list)return;
+ function renderTop(){
+  if(!rows)return;
+  const all=rows.filter(r=>r.metric===metric).map(r=>({...r,from:Number(r.start_value),to:Number(r.end_value)})).map(r=>({...r,gain:r.to-r.from,p:(r.to-r.from)/r.from})),up=all.filter(r=>r.gain>0).sort((a,b)=>b.p-a.p||b.gain-a.gain);
+  if(!up.length){period.textContent='—';list.innerHTML='<div class="train-empty">No '+METRICS[metric].label+' progress in this period yet. It fills in after the next sync.</div>';return}
+  const starts=all.map(r=>r.start_day).sort(),ends=all.map(r=>r.end_day).sort(),top=up.slice(0,10),best=top[0].p;
+  period.textContent=dayText(starts[0])+' → '+dayText(ends[ends.length-1]);
+  list.innerHTML='<ol class="top-progress-list">'+top.map((r,i)=>'<li><span class="top-progress-rank">'+(i+1)+'</span><div class="top-progress-main"><div class="top-progress-line">'+(isEditor?'<button type="button" class="member-link" data-progress="id:'+esc(r.member_id)+'">'+esc(r.name)+'</button>':'<strong>'+esc(r.name)+'</strong>')+'<b>'+pct(r.from,r.to)+'</b></div><div class="top-progress-bar"><i style="width:'+Math.max(2,r.p/best*100).toFixed(1)+'%"></i></div><small>'+signed(metric,r.gain)+' · '+esc(compactTHP(r.from))+' → '+esc(compactTHP(r.to))+(r.start_day!==starts[0]?' · since '+esc(dayText(r.start_day)):'')+'</small></div></li>').join('')+'</ol><p class="muted top-progress-note">'+up.length+' of '+all.length+' measured members increased. Ranked by percentage.</p>';
+ }
+ async function loadTop(){
+  if(!cloudReady)return;const no=++loadNo;loadedAt=Date.now();
+  try{const d=await api('/rest/v1/rpc/member_progress',{method:'POST',body:JSON.stringify({p_days:daysEl.value?Number(daysEl.value):null})});if(no===loadNo){rows=d||[];renderTop()}}
+  catch(e){console.warn('Top progress failed',e);if(no===loadNo&&!rows)list.innerHTML='<div class="train-empty">Member progress is temporarily unavailable.</div>'}
+ }
+ document.querySelectorAll('[data-progress-metric]').forEach(b=>b.addEventListener('click',()=>{metric=b.dataset.progressMetric;document.querySelectorAll('[data-progress-metric]').forEach(x=>x.classList.toggle('active',x===b));renderTop()}));
+ daysEl.addEventListener('change',loadTop);
+ // follow the normal dashboard refresh, but ask the database at most every 2 minutes
+ const origGrowth=loadRosterGrowth;loadRosterGrowth=function(){if(Date.now()-loadedAt>120000)loadTop();return origGrowth.apply(this,arguments)};
+ const origRole=applyRole;applyRole=function(){const r=origRole.apply(this,arguments);renderTop();return r};
 })();
