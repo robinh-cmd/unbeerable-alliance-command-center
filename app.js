@@ -532,16 +532,25 @@ function setDsMailMode(on){
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-progress]');if(b)openProgress(b.dataset.progress)});
 
  // top list on the dashboard --------------------------------------------------
- let metric='thp',rows=null,loadNo=0,loadedAt=0;
+ let metric='thp',showAll=false,rows=null,loadNo=0,loadedAt=0;
  const list=document.getElementById('topProgressList'),period=document.getElementById('topProgressPeriod'),daysEl=document.getElementById('topProgressDays');
  if(!list)return;
+ const allBtn=document.createElement('button');allBtn.type='button';allBtn.id='topProgressAll';allBtn.className='secondary top-progress-all';allBtn.hidden=true;list.after(allBtn);
+ allBtn.onclick=()=>{showAll=!showAll;renderTop();if(!showAll)document.getElementById('topProgressPanel').scrollIntoView({block:'start'})};
  function renderTop(){
   if(!rows)return;
-  const all=rows.filter(r=>r.metric===metric).map(r=>({...r,from:Number(r.start_value),to:Number(r.end_value)})).map(r=>({...r,gain:r.to-r.from,p:(r.to-r.from)/r.from})),up=all.filter(r=>r.gain>0).sort((a,b)=>b.p-a.p||b.gain-a.gain);
-  if(!up.length){period.textContent='—';list.innerHTML='<div class="train-empty">No '+METRICS[metric].label+' progress in this period yet. It fills in after the next sync.</div>';return}
-  const starts=all.map(r=>r.start_day).sort(),ends=all.map(r=>r.end_day).sort(),top=up.slice(0,10),best=top[0].p;
+  // ranked by the amount gained; members without two measurements come last, so everyone is listed
+  const all=rows.filter(r=>r.metric===metric).map(r=>({...r,from:Number(r.start_value),to:Number(r.end_value)})).map(r=>({...r,gain:r.to-r.from})).sort((a,b)=>b.gain-a.gain||b.to-a.to||a.name.localeCompare(b.name));
+  const have=new Set(all.map(r=>r.member_id)),rest=activeMembers().filter(m=>m.id&&!have.has(m.id)).map(m=>({member_id:m.id,name:m.name,to:METRICS[metric].cur(m),gain:null})).sort((a,b)=>b.to-a.to);
+  const full=[...all,...rest];
+  if(!all.length){period.textContent='—';allBtn.hidden=true;list.innerHTML='<div class="train-empty">No '+METRICS[metric].label+' progress in this period yet. It fills in after the next sync.</div>';return}
+  const starts=all.map(r=>r.start_day).sort(),ends=all.map(r=>r.end_day).sort(),shown=showAll?full:all.slice(0,10),best=Math.max(1,all[0].gain),total=all.reduce((n,r)=>n+r.gain,0);
   period.textContent=dayText(starts[0])+' → '+dayText(ends[ends.length-1]);
-  list.innerHTML='<ol class="top-progress-list">'+top.map((r,i)=>'<li><span class="top-progress-rank">'+(i+1)+'</span><div class="top-progress-main"><div class="top-progress-line">'+(isEditor?'<button type="button" class="member-link" data-progress="id:'+esc(r.member_id)+'">'+esc(r.name)+'</button>':'<strong>'+esc(r.name)+'</strong>')+'<b>'+pct(r.from,r.to)+'</b></div><div class="top-progress-bar"><i style="width:'+Math.max(2,r.p/best*100).toFixed(1)+'%"></i></div><small>'+signed(metric,r.gain)+' · '+esc(compactTHP(r.from))+' → '+esc(compactTHP(r.to))+(r.start_day!==starts[0]?' · since '+esc(dayText(r.start_day)):'')+'</small></div></li>').join('')+'</ol><p class="muted top-progress-note">'+up.length+' of '+all.length+' measured members increased. Ranked by percentage.</p>';
+  const row=(r,i)=>{const nm=isEditor?'<button type="button" class="member-link" data-progress="id:'+esc(r.member_id)+'">'+esc(r.name)+'</button>':'<strong>'+esc(r.name)+'</strong>';
+   if(r.gain===null)return '<li class="no-gain"><span class="top-progress-rank">–</span><div class="top-progress-main"><div class="top-progress-line">'+nm+'<b class="flat">—</b></div><div class="top-progress-bar"></div><small>'+(r.to>0?esc(compactTHP(r.to))+' · no earlier measurement':'Not measured yet')+'</small></div></li>';
+   return '<li><span class="top-progress-rank">'+(i+1)+'</span><div class="top-progress-main"><div class="top-progress-line">'+nm+'<b class="'+growthClass(r.gain)+'">'+(r.gain?signed(metric,r.gain):'0')+'</b></div><div class="top-progress-bar"><i style="width:'+(r.gain>0?Math.max(1,r.gain/best*100):0).toFixed(1)+'%"></i></div><small>'+esc(compactTHP(r.from))+' → '+esc(compactTHP(r.to))+(r.gain?' · '+pct(r.from,r.to):'')+(r.start_day!==starts[0]?' · since '+esc(dayText(r.start_day)):'')+'</small></div></li>'};
+  list.innerHTML='<ol class="top-progress-list" style="--rows:'+Math.ceil(shown.length/2)+'">'+shown.map(row).join('')+'</ol><p class="muted top-progress-note">Ranked by '+METRICS[metric].label+' gained. All measured members together: '+signed(metric,total)+'.</p>';
+  allBtn.hidden=full.length<=10;allBtn.textContent=showAll?'Show top 10':'Show all '+full.length+' members';allBtn.setAttribute('aria-expanded',String(showAll));
  }
  async function loadTop(){
   if(!cloudReady)return;const no=++loadNo;loadedAt=Date.now();
