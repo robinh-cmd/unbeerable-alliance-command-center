@@ -1,5 +1,6 @@
 -- 1. Name change: merge_members(old, new) joins a member's old and new entry
 -- 2. Backups now include the train lists and the member progress history
+-- (If you run this again, run supabase-message-templates.sql afterwards: it adds the email templates to the backups.)
 -- Run once in Supabase: SQL Editor > New query > paste everything > Run.  Safe to run again.
 
 begin;
