@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2026-12-30.31"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2026-12-30.32"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body class="viewer connecting loading">
@@ -10,10 +10,10 @@
 <aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">8</div><div><strong>8EER</strong><span>UnBEERable · #681</span></div></div>
 <nav class="nav">
 <button class="nav-item active" data-page="dashboard">Dashboard</button>
-<a class="nav-link" id="libraryLink" href="https://8eer-library.pages.dev/" target="_blank" rel="noopener noreferrer">Library<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
-<button class="nav-item" data-page="crystals">Crystal Calculator</button>
-<button class="nav-item" data-page="members">Members</button>
 <button class="nav-item" data-page="ranking">Ranking</button>
+<button class="nav-item" data-page="crystals">Crystal Calculator</button>
+<a class="nav-link" id="libraryLink" href="https://8eer-library.pages.dev/" target="_blank" rel="noopener noreferrer">Library<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+<button class="nav-item" data-page="members">Members</button>
 <button class="nav-item" data-page="todays-schedule">Today’s Schedule</button>
 <button class="nav-item" data-page="train">Train</button>
 <button class="nav-item" data-page="vs">Versus Duel</button>
@@ -49,7 +49,7 @@
 </article>
 <div class="modal-backdrop" id="memberModal" hidden><div class="modal"><div class="modal-head"><h3 id="memberModalTitle">Add member</h3><button class="modal-close" id="closeMemberModal">×</button></div><label>Member Name<input id="memberNameInput"></label><label>THP<input id="memberPowerInput"></label><label>T1<input id="memberT1Input"></label><label>Type<input id="memberTypeInput" list="memberTypes" placeholder="tank, air or missile"><datalist id="memberTypes"><option value="tank"><option value="air"><option value="missile"></datalist></label><label>Kills<input id="memberKillsInput" type="number" min="0" step="1" inputmode="numeric"></label><div class="modal-actions"><button class="secondary" id="cancelMemberBtn">Cancel</button><button class="primary" id="saveMemberBtn">Save member</button></div></div></div>
 <div class="modal-backdrop" id="importModal" hidden><div class="modal"><div class="modal-head"><h3>Import preview</h3><button class="modal-close" id="closeImportModal">×</button></div><div id="sheetChooserWrap" hidden><label>Worksheet<select id="sheetChooser"></select></label></div><p id="importSummary" class="muted"></p><div class="preview-list" id="importPreview"></div><div class="modal-actions"><button class="secondary" id="cancelImportBtn">Cancel</button><button class="primary" id="replaceRosterBtn">Replace roster</button></div></div></div></section>
-<section class="page" id="ranking"><div class="section-intro"><div><p>The strongest members right now. Press a name to see progress.</p></div></div>
+<section class="page" id="ranking"><div class="section-intro"><div><p>The strongest members right now.<span class="editor-only"> Press a name to see progress.</span></p></div></div>
 <div class="look-pills" id="rankingTabs" role="group" aria-label="Rank by"></div>
 <div class="podium" id="podium"></div>
 <ol class="rank-list" id="rankList" start="4"></ol>

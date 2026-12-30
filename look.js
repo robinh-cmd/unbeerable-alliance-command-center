@@ -61,8 +61,8 @@
  function drawRanking(){
   const val=m=>by==='thp'?parseTHP(m.power):Number(m.kills)||0,all=activeMembers().filter(m=>val(m)>0).sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name)),unit=by==='thp'?'THP':'kills',rest=all.slice(3,showAll?undefined:10),top=rest.length?val(rest[0]):1;
   pills('rankingTabs',[['kills','Kills'],['thp','THP']],by);
-  put('podium',all.slice(0,3).map((m,i)=>'<button type="button" style="--c:'+['#f0b445','#c9d5e8','#d9925f'][i]+'" data-progress="'+esc(memberKey(m))+'"><em>'+['1st','2nd','3rd'][i]+'</em>'+face(m,96)+'<strong>'+esc(m.name)+'</strong><b>'+compactTHP(val(m))+'</b><small>'+unit+'</small></button>').join('')||'<div class="train-empty">Nothing to rank yet. It fills in after the next sync.</div>');
-  put('rankList',rest.map((m,i)=>'<li><span>'+(i+4)+'</span>'+face(m,46)+'<div><button type="button" class="member-link" data-progress="'+esc(memberKey(m))+'">'+esc(m.name)+'</button><small>'+esc(m.game_rank||'')+'</small></div><i style="--w:'+(val(m)/top*100).toFixed(1)+'%"></i><b>'+compactTHP(val(m))+'</b></li>').join(''));
+  put('podium',all.slice(0,3).map((m,i)=>'<'+(isEditor?'button type="button" data-progress="'+esc(memberKey(m))+'"':'div')+' style="--c:'+['#f0b445','#c9d5e8','#d9925f'][i]+'"><em>'+['1st','2nd','3rd'][i]+'</em>'+face(m,96)+'<strong>'+esc(m.name)+'</strong><b>'+compactTHP(val(m))+'</b><small>'+unit+'</small></'+(isEditor?'button':'div')+'>').join('')||'<div class="train-empty">Nothing to rank yet. It fills in after the next sync.</div>');
+  put('rankList',rest.map((m,i)=>'<li><span>'+(i+4)+'</span>'+face(m,46)+'<div>'+(isEditor?'<button type="button" class="member-link" data-progress="'+esc(memberKey(m))+'">'+esc(m.name)+'</button>':'<strong class="rank-name">'+esc(m.name)+'</strong>')+'<small>'+esc(m.game_rank||'')+'</small></div><i style="--w:'+(val(m)/top*100).toFixed(1)+'%"></i><b>'+compactTHP(val(m))+'</b></li>').join(''));
   $('rankAll').hidden=all.length<=10;$('rankAll').textContent=showAll?'Show top 10':'Show all '+all.length+' members';
  }
  function drawPeople(){drawMembers();drawRanking()}
@@ -77,6 +77,6 @@
   if(isEditor){const b=document.createElement('button');b.type='button';b.className='mini-btn progress-edit';b.textContent='Edit member';b.onclick=()=>{close();openMember(key)};$('progressSub').appendChild(b)}
  };
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
- const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);facesAt=0;loadFaces();renderOverview();return r};
+ const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);facesAt=0;loadFaces();renderOverview();drawRanking();return r};
  renderOverview();renderMembers();setInterval(renderOverview,20000);
 })();
