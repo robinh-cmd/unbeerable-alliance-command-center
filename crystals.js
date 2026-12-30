@@ -92,6 +92,10 @@
     try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') { state.have = String(s.open ?? '').slice(0, 9); if (FOCUS.includes(s.focus)) state.focus = s.focus; if (starts.some(d => key(d) === s.start)) state = { ...state, start: s.start, events: cleanEvents(s.events), buys: cleanBuys(s.buys) }; } } catch {}
     function cleanEvents(e) { return Array.isArray(e) && e.length === WEEKS && e.every(x => Object.hasOwn(EVENTS, x)) ? e : null; }
     function cleanBuys(b) { if (!Array.isArray(b) || b.length !== WEEKS) return null; return b.map(w => Object.fromEntries(Object.entries(w || {}).filter(([k, n]) => Object.hasOwn(ITEMS, k) && Number.isInteger(n) && n >= 0 && n <= 99))); }
+    // A saved plan that is just an earlier suggestion is not the player's own: follow the new suggestion instead. Add the old amounts here when suggest() changes.
+    const EARLIER = [[{ silver: 5, advanced: 1, premium: 1, weekly: 1 }, { voucher: 3, gold: 8, weekly: 1 }, { silver: 6, gold: 4, advanced: 1 }, { silver: 6, gold: 12, advanced: 1 }]];
+    const same = (a, b) => a.every((w, i) => Object.keys(ITEMS).every(k => (w[k] || 0) === (b[i][k] || 0)));
+    if (state.buys && EARLIER.some(x => same(x, state.buys))) state.buys = null;
     const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ start: state.start, focus: state.focus, open: state.have, events: state.events, buys: state.buys })); } catch {} };
 
     const startDate = () => starts.find(d => key(d) === state.start) || starts[1];
@@ -170,10 +174,10 @@
 
     box.innerHTML = `
 <p class="crystal-based">Based on <b id="planBased"></b> crystals a week. <button type="button" id="planBack">Change my numbers</button></p>
+<p class="crystal-based crystal-own" id="planOwn" hidden><b>You are looking at your own changed plan.</b> <button type="button" id="planReset">Use the suggested plan</button></p>
 <div class="crystal-weekbar" id="planBar" role="group" aria-label="Choose a week"></div>
 <p id="planStatus" class="crystal-warn" role="status" hidden></p>
 <article class="panel crystal-week" id="planWeek"></article>
-<p class="crystal-based" id="planOwn" hidden>You changed this plan. <button type="button" id="planReset">Back to the suggested plan</button></p>
 <details class="panel"><summary>Plan settings</summary><div class="crystal-ask">
 <label>First week<select id="planStart">${starts.map((d, i) => `<option value="${key(d)}">${i === 0 ? 'This week, ' : ''}${range(d)}</option>`).join('')}</select></label>
 <label>Crystals you start with<input id="planHave" inputmode="numeric" placeholder="0" maxlength="9"><small>Leave empty to start at 0</small></label>
