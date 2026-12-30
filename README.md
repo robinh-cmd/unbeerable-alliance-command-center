@@ -10,7 +10,8 @@ When you change `app.js`/`styles.css`, bump `CACHE` in `sw.js` so installed copi
 
 ## Backend (Supabase)
 - The browser only uses the publishable key. Never commit a secret/service-role key.
-- Visitors get an anonymous session: they can see the Alliance Dashboard (read-only).
+- Visitors get an anonymous session: they can see the Alliance Dashboard (read-only)
+  and the Crystal Calculator (`crystals.js`, runs only in the browser, direct link `/#crystals`).
 - Editors (R4/R5) log in with email + password and get all tabs and write access.
   Access rules live in the database (`supabase-editor-logins.sql`, row level security + `is_editor()`).
 - Add an editor: Supabase → Authentication → Users → Add user (Auto Confirm), then
