@@ -86,7 +86,7 @@
  $('rankingTabs').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){by=b.dataset.pick;drawRanking();followGrowth();$('rankingTabs').querySelector('[aria-pressed=true]').focus()}};
  // the growth list is one box: under the ranking it is open and follows THP/Kills, on the dashboard it is closed as before
  const growth=$('topProgressPanel'),home=document.createComment('growth list');growth.before(home);
- function followGrowth(){$('growthHint').textContent='Who gained the most '+(by==='thp'?'THP':'kills');const b=growth.querySelector('[data-progress-metric="'+by+'"]');if(!b.classList.contains('active'))b.click()}
+ function followGrowth(){const what=by==='thp'?'THP':'kills';$('growthHint').textContent='Who gained the most '+what;$('strongHint').textContent='Who has the most '+what;const b=growth.querySelector('[data-progress-metric="'+by+'"]');if(!b.classList.contains('active'))b.click()}
  const page=showPage;showPage=function(id){const r=page.apply(this,arguments);if($('ranking').classList.contains('active')){$('growthSlot').append(growth);if(growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click();followGrowth()}else if(growth.parentElement!==home.parentElement){home.after(growth);if(!growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click()}return r};
  navItems.forEach(n=>n.onclick=()=>showPage(n.dataset.page));if($('ranking').classList.contains('active'))showPage('ranking');
  $('rankAll').onclick=()=>{showAll=!showAll;drawRanking();if(!showAll)$('ranking').scrollIntoView({block:'start'})};
@@ -95,7 +95,12 @@
   const head=document.querySelector('#progressModal .modal-head');head.querySelector(':scope>.face')?.remove();head.insertAdjacentHTML('afterbegin',face(m,64));
   if(isEditor){const b=document.createElement('button');b.type='button';b.className='mini-btn progress-edit';b.textContent='Edit member';b.onclick=()=>{close();openMember(key)};$('progressSub').appendChild(b)}
  };
+ // visitors: Ranking is first in the menu and the page they arrive on; R4s keep Dashboard first
+ const nav=document.querySelector('.nav'),item=id=>nav.querySelector('[data-page="'+id+'"]');let landed=!!location.hash;
+ function menuOrder(){if(isEditor)item('dashboard').after(item('ranking'));else nav.prepend(item('ranking'))}
+ function land(){if(landed)return;landed=true;routing=true;try{showPage('ranking')}finally{routing=false}history.replaceState(null,'','#ranking')}
+ {const s=readSession(SESSION_KEY);if(!s||s.user?.is_anonymous){menuOrder();land()}}
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
- const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadFaces();renderOverview();drawRanking();return r};
+ const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadFaces();renderOverview();drawRanking();menuOrder();if(!isEditor)land();return r};
  renderOverview();renderMembers();setInterval(renderOverview,20000);
 })();

@@ -219,3 +219,4 @@ button.reminder-card{display:block;width:100%;color:inherit;font:inherit;text-al
 .top-progress-name{display:flex;align-items:center;gap:10px}.top-progress-name>:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #growthSlot .panel-head h3,#growthSlot .fold-btn,#growthSlot .top-progress-tabs{display:none}#growthSlot .panel-head{cursor:default;margin-bottom:0;justify-content:flex-end}#growthSlot .top-progress-controls{justify-content:flex-start}#growthSlot .panel-head{float:right}
 .page{scroll-margin-top:240px}
+.podium{margin-top:0}

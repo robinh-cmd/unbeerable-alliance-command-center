@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2026-12-30.36"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2026-12-30.37"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="logo-192.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><link rel="preconnect" href="https://dznwbouaslgmdzfjglcm.supabase.co" crossorigin><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body class="viewer connecting loading">
@@ -49,12 +49,13 @@
 </article>
 <div class="modal-backdrop" id="memberModal" hidden><div class="modal"><div class="modal-head"><h3 id="memberModalTitle">Add member</h3><button class="modal-close" id="closeMemberModal">×</button></div><label>Member Name<input id="memberNameInput"></label><label>THP<input id="memberPowerInput"></label><label>T1<input id="memberT1Input"></label><label>Type<input id="memberTypeInput" list="memberTypes" placeholder="tank, air or missile"><datalist id="memberTypes"><option value="tank"><option value="air"><option value="missile"></datalist></label><label>Kills<input id="memberKillsInput" type="number" min="0" step="1" inputmode="numeric"></label><div class="modal-actions"><button class="secondary" id="cancelMemberBtn">Cancel</button><button class="primary" id="saveMemberBtn">Save member</button></div></div></div>
 <div class="modal-backdrop" id="importModal" hidden><div class="modal"><div class="modal-head"><h3>Import preview</h3><button class="modal-close" id="closeImportModal">×</button></div><div id="sheetChooserWrap" hidden><label>Worksheet<select id="sheetChooser"></select></label></div><p id="importSummary" class="muted"></p><div class="preview-list" id="importPreview"></div><div class="modal-actions"><button class="secondary" id="cancelImportBtn">Cancel</button><button class="primary" id="replaceRosterBtn">Replace roster</button></div></div></div></section>
-<section class="page" id="ranking"><div class="section-intro"><div><p>The strongest members right now.<span class="editor-only"> Press a name to see progress.</span></p></div></div>
+<section class="page" id="ranking"><div class="section-intro"><div><p>Who is growing the most, and who is the strongest.<span class="editor-only"> Press a name to see progress.</span></p></div></div>
 <div class="look-pills" id="rankingTabs" role="group" aria-label="Rank by"></div>
+<div class="look-head"><h2>Growth</h2><span id="growthHint"></span></div><div id="growthSlot"></div>
+<div class="look-head"><h2>Strongest right now</h2><span id="strongHint"></span></div>
 <div class="podium" id="podium"></div>
 <ol class="rank-list" id="rankList" start="4"></ol>
-<button type="button" class="secondary rank-all" id="rankAll" hidden></button>
-<div class="look-head"><h2>Growth</h2><span id="growthHint"></span></div><div id="growthSlot"></div></section>
+<button type="button" class="secondary rank-all" id="rankAll" hidden></button></section>
 <section class="page" id="vs"><div class="section-intro"><div><span class="eyebrow accent">4-WEEK TOURNAMENT</span><h2>Versus Duel</h2><p>16 alliances · progressive W/L paths · every alliance plays all four weeks.</p></div><div class="member-actions"><button class="secondary" id="saveVersusBtn">Save Data</button><span class="pill" id="versusSaveStatus">Autosave on</span><button class="secondary" id="archiveVersusBtn">Complete & Archive Tournament</button><button class="secondary" id="undoVersusArchiveBtn">Undo latest archive</button><button class="secondary" id="resetVersusBtn">Reset tournament</button></div></div>
 <article class="panel versus-prediction-panel"><div class="panel-head"><div><span class="eyebrow">POWER PREDICTION</span><h3>8EER Matchup Prediction</h3></div><span class="pill" id="versusPredictionWeek">Week —</span></div><div id="versusPrediction"><div class="train-empty">Enter alliance power to calculate the current matchup.</div></div></article>
 <div class="versus-grid">
