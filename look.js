@@ -31,33 +31,30 @@
  };
  window.renderRings=function(c){const all=Math.max(1,c.tank+c.air+c.missile+c.unspecified);for(const [id,n] of [['ringTank',c.tank],['ringAir',c.air],['ringMissile',c.missile],['ringNone',c.unspecified]]){const e=$(id);e.setAttribute('stroke-dasharray',n/all*100+' 100');e.classList.toggle('zero',!n)}};
 
- // pictures: saved by the syncs in member_pictures, readable by editors only ---------------------
- // kept in this browser (IndexedDB) while an editor is logged in, so they show at once next time;
- // only new or changed ones are downloaded, and everything is removed at logout
- let faces={},facesWhen={},facesAt=0,facesBusy=false,roleSeen=false;
+ // pictures: saved by the syncs in member_pictures; everyone can see them, except the ones marked hidden ---------------------
+ // kept in this browser (IndexedDB), so they show at once next time; only new or changed ones are downloaded
+ let faces={},facesWhen={},facesAt=0,facesBusy=false;
  const store=(mode,work)=>new Promise((ok,no)=>{const o=indexedDB.open('unbeerable-pictures',1);o.onupgradeneeded=()=>o.result.createObjectStore('faces',{keyPath:'id'});o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,t=db.transaction('faces',mode),r=work(t.objectStore('faces'));t.oncomplete=()=>{db.close();ok(r?.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}}});
  function setFace(id,blob,at){if(faces[id])URL.revokeObjectURL(faces[id]);faces[id]=URL.createObjectURL(blob);facesWhen[id]=at}
  function dropFace(id){URL.revokeObjectURL(faces[id]);delete faces[id];delete facesWhen[id]}
- const editorSaved=()=>{const s=readSession(SESSION_KEY);return !!s&&!s.user?.is_anonymous};
- const facesReady=(async()=>{try{if(!editorSaved())return;const rows=await store('readonly',st=>st.getAll())||[];if(roleSeen&&!isEditor)return;for(const r of rows)setFace(r.id,r.blob,r.at);if(rows.length)drawPeople()}catch(e){/* no storage in this browser: download as usual */}})();
+ const facesReady=(async()=>{try{const rows=await store('readonly',st=>st.getAll())||[];for(const r of rows)setFace(r.id,r.blob,r.at);if(rows.length)drawPeople()}catch(e){/* no storage in this browser: download as usual */}})();
  const initials=n=>(n.replace(/[^\p{L}\p{N} ]/gu,'').split(' ').filter(Boolean).map(w=>[...w][0]).join('').slice(0,2)||'?').toUpperCase();
  function face(m,size){const p=m.id&&faces[m.id];return '<span class="face" style="--s:'+size+'px" aria-hidden="true">'+(p?'<img alt="" src="'+p+'">':esc(initials(m.name)))+'</span>'}
  async function loadFaces(){
-  if(!isEditor){if(!roleSeen)return;const had=Object.keys(faces);had.forEach(dropFace);if(had.length)drawPeople();facesAt=0;if(editorCheckOk||!editorSaved())store('readwrite',st=>st.clear()).catch(()=>{});return}
   if(!cloudReady||facesBusy||Date.now()-facesAt<3e5)return;facesBusy=true;facesAt=Date.now();
   try{
    await facesReady;
    // first only the dates, then just the pictures that are new or changed
    const list=await api('/rest/v1/member_pictures?select=member_id,updated_at&hidden=is.false')||[],when=Object.fromEntries(list.map(r=>[r.member_id,r.updated_at])),gone=Object.keys(faces).filter(id=>!when[id]),need=list.filter(r=>facesWhen[r.member_id]!==r.updated_at).map(r=>r.member_id),parts=[];
-   if(gone.length&&isEditor){gone.forEach(dropFace);drawPeople();store('readwrite',st=>{gone.forEach(id=>st.delete(id))}).catch(()=>{})}
+   if(gone.length){gone.forEach(dropFace);drawPeople();store('readwrite',st=>{gone.forEach(id=>st.delete(id))}).catch(()=>{})}
    while(need.length)parts.push(need.splice(0,20));
    await Promise.all(parts.map(async part=>{
-    const rows=await api('/rest/v1/member_pictures?select=member_id,updated_at,jpeg_base64&hidden=is.false&member_id=in.('+part.join(',')+')')||[];if(!isEditor)return;
+    const rows=await api('/rest/v1/member_pictures?select=member_id,updated_at,jpeg_base64&hidden=is.false&member_id=in.('+part.join(',')+')')||[];
     const fresh=rows.filter(r=>/^[A-Za-z0-9+/=]+$/.test(r.jpeg_base64)).map(r=>({id:r.member_id,at:r.updated_at,blob:new Blob([Uint8Array.from(atob(r.jpeg_base64),c=>c.charCodeAt(0))],{type:'image/jpeg'})}));
     for(const f of fresh)setFace(f.id,f.blob,f.at);if(fresh.length){drawPeople();store('readwrite',st=>{fresh.forEach(f=>st.put(f))}).catch(()=>{})}
    }));
   }catch(e){facesAt=0;/* no pictures yet: initials are shown */}
-  facesBusy=false;if(!isEditor)loadFaces();
+  facesBusy=false;
  }
 
  // members page ----------------------------------------------------------------------------------
@@ -99,6 +96,6 @@
   if(isEditor){const b=document.createElement('button');b.type='button';b.className='mini-btn progress-edit';b.textContent='Edit member';b.onclick=()=>{close();openMember(key)};$('progressSub').appendChild(b)}
  };
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
- const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);roleSeen=true;facesAt=0;loadFaces();renderOverview();drawRanking();return r};
+ const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadFaces();renderOverview();drawRanking();return r};
  renderOverview();renderMembers();setInterval(renderOverview,20000);
 })();
