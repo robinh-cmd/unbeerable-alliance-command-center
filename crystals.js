@@ -79,7 +79,7 @@
     const hasWeapon = d => WEAPON_WEEKS.includes(Math.round((d - SEASON_START) / (7 * DAY)) + 1);
     const passesFor = (w, ev) => [PASSES[ev[w]], hasWeapon(addDays(startDate(), 7 * w)) && 'Exclusive Weapon'].filter(Boolean);
 
-    let perWeek = 0, state = { start: key(starts[today.getDay() === 1 ? 0 : 1]), have: '', events: null, buys: null };
+    let perWeek = 0, factoryDay = 0, eventDay = 0, state = { start: key(starts[today.getDay() === 1 ? 0 : 1]), have: '', events: null, buys: null };
     try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') { state.have = String(s.have ?? '').slice(0, 9); if (starts.some(d => key(d) === s.start)) state = { ...state, start: s.start, events: cleanEvents(s.events), buys: cleanBuys(s.buys) }; } } catch {}
     function cleanEvents(e) { return Array.isArray(e) && e.length === WEEKS && e.every(x => Object.hasOwn(EVENTS, x)) ? e : null; }
     function cleanBuys(b) { if (!Array.isArray(b) || b.length !== WEEKS) return null; return b.map(w => Object.fromEntries(Object.entries(w || {}).filter(([k, n]) => Object.hasOwn(ITEMS, k) && Number.isInteger(n) && n >= 0 && n <= 99))); }
@@ -88,9 +88,12 @@
     const startDate = () => starts.find(d => key(d) === state.start) || starts[1];
     const haveNow = () => { const t = state.have.replace(/[\s.,]/g, ''); return t === '' ? 0 : /^\d+$/.test(t) ? Number(t) : NaN; };
     const events = () => state.events || Array.from({ length: WEEKS }, (_, i) => eventFor(addDays(startDate(), 7 * i)));
+    // From tomorrow until `end`: factory every day, boss attacks and VS chests not on Sundays.
+    // Today and this week's boss damage reward are left out, since they may already be in "crystals you have now".
+    function earnedBetween(end) { let n = 0; for (let d = addDays(today, 1); d < end; d = addDays(d, 1)) n += factoryDay + (d.getDay() === 0 ? 0 : eventDay); return Math.round(n); }
     function money() { // crystals at the start, and earned in each week
-      const wait = Math.round((startDate() - today) / DAY), have = haveNow() || 0;
-      return { open: have + (wait > 0 ? perWeek / 7 * (wait - 1) : 0), earn: Array.from({ length: WEEKS }, (_, i) => i === 0 && wait < 0 ? perWeek * (7 + wait) / 7 : perWeek) };
+      const start = startDate(), wait = Math.round((start - today) / DAY), have = haveNow() || 0, before = wait > 0 ? earnedBetween(start) : 0;
+      return { have, before, open: have + before, earn: Array.from({ length: WEEKS }, (_, i) => i === 0 && wait < 0 ? earnedBetween(addDays(start, 7)) : perWeek) };
     }
     const cost = w => sum(Object.entries(w).map(([k, n]) => ITEMS[k][1] * n));
     function balances(buys) { const m = money(); let b = m.open; return m.earn.map((e, i) => (b += e - cost(buys[i]))); }
@@ -142,9 +145,9 @@
 
     box.innerHTML = `
   <div class="crystal-plan-head"><span class="eyebrow accent">FREE PLAYER PLAN</span><h2>What to buy: 4 weeks</h2><p>Built from your numbers above, for the most strength without spending money. Change anything you like.</p></div>
-  <article class="panel"><div class="crystal-form crystal-plan-form"><label>Crystals you have now<input id="planHave" inputmode="numeric" placeholder="0" maxlength="9"></label>
+  <article class="panel"><div class="crystal-form crystal-plan-form"><label>Crystals you have now<input id="planHave" inputmode="numeric" placeholder="0" maxlength="9"><small id="planBefore"></small></label>
   <label>First week<select id="planStart">${starts.map((d, i) => `<option value="${key(d)}">${i === 0 ? 'This week, ' : ''}${short(d)}–${short(addDays(d, 6))}</option>`).join('')}</select></label></div>
-  <div class="crystal-plan-sum" aria-live="polite"><div><span>To spend</span><strong id="planBudget"></strong></div><div><span>Planned</span><strong id="planSpent"></strong></div><div><span>Left</span><strong id="planLeft"></strong></div><div><span>Mythic blueprints</span><strong id="planBlue"></strong></div></div>
+  <div class="crystal-plan-sum" aria-live="polite"><div><span>To spend, 4 weeks</span><strong id="planBudget"></strong></div><div><span>Planned</span><strong id="planSpent"></strong></div><div><span>Left</span><strong id="planLeft"></strong></div><div><span>Mythic blueprints</span><strong id="planBlue"></strong></div></div>
   <p id="planStatus" class="crystal-plan-status" role="status"></p><button type="button" class="secondary" id="planReset">Use suggested plan</button></article>
   <div class="crystal-weeks" id="planWeeks"></div>
   <p class="muted small">Event and battle pass weeks are for server 681 and may shift, so check Hot Deals in the game and change the event here if it differs. Check a voucher’s description before you use it on a pass. Shop limits reset on the 1st of each month. Save up for an event before it starts: the plan counts a whole week’s crystals by Sunday. Blueprint numbers are estimates from player guides (cpt-hedge.com, lastwarac.com, lastwarhub.com).</p>`;
@@ -162,17 +165,19 @@
 <p class="crystal-pass"><span>Battle pass</span><b>${passesFor(w, ev).map(p => p === 'Exclusive Weapon' ? p + ' (from Thursday)' : p).join(' + ') || 'None'}</b></p>
   ${rows.map(k => `<div class="crystal-buy" data-item="${k}"><div><b>${ITEMS[k][0]}</b><small data-why></small></div><div class="crystal-step"><button type="button" data-step="-1" aria-label="One less ${ITEMS[k][0]}, week ${w + 1}">−</button><input inputmode="numeric" maxlength="2" value="${buys[w][k]}" aria-label="${ITEMS[k][0]}, week ${w + 1}"><button type="button" data-step="1" aria-label="One more ${ITEMS[k][0]}, week ${w + 1}">+</button></div></div>`).join('') || '<p class="crystal-none">Buy nothing. Save this week.</p>'}
   <select data-add aria-label="Add an item to week ${w + 1}"><option value="">+ Add item…</option>${Object.entries(ITEMS).filter(([k]) => !(k in buys[w])).map(([k, v]) => `<option value="${k}">${v[0]}, ${fmt(v[1])}</option>`).join('')}</select>
-  <div class="crystal-week-sum"><span>Earn <b data-earn></b></span><span>Spend <b data-spend></b></span><span>Left <b data-left></b></span></div></article>`;
+  <div class="crystal-week-sum"><span>${w ? 'From last week' : 'At the start'}<b data-open></b></span><span>+ Earn<b data-earn></b></span><span>− Spend<b data-spend></b></span><span>= Left<b data-left></b></span></div></article>`;
       }).join('');
       renderTotals();
     }
     function renderTotals() {
       const ev = events(), buys = current(), m = money(), bal = balances(buys), budget = m.open + sum(m.earn), spent = sum(buys.map(cost));
       weeksEl.querySelectorAll('.crystal-week').forEach((c, w) => {
+        const o = c.querySelector('[data-open]'), open = w ? bal[w - 1] : m.open; o.textContent = fmt(open); o.classList.toggle('bad', open < 0);
         c.querySelector('[data-earn]').textContent = fmt(m.earn[w]); c.querySelector('[data-spend]').textContent = fmt(cost(buys[w]));
         const l = c.querySelector('[data-left]'); l.textContent = fmt(bal[w]); l.classList.toggle('bad', bal[w] < 0);
         c.querySelectorAll('.crystal-buy').forEach(r => { const k = r.dataset.item, n = buys[w][k] || 0; r.querySelector('[data-why]').textContent = n ? `${fmt(n * ITEMS[k][1])} crystals. ${why(k, n, w, ev, buys)}` : 'None'; });
       });
+      $('planBefore').textContent = m.before ? `+ about ${fmt(m.before)} you earn from tomorrow until ${short(startDate())}` : '';
       $('planBudget').textContent = fmt(budget); $('planSpent').textContent = fmt(spent); $('planLeft').textContent = fmt(budget - spent); $('planLeft').classList.toggle('bad', budget < spent);
       $('planBlue').textContent = '~' + blueprints(buys, ev);
       const over = Object.keys(ITEMS).filter(k => sum(buys.map(b => b[k] || 0)) > ITEMS[k][2]), low = bal.findIndex(b => b < 0), badHave = Number.isNaN(haveNow());
@@ -202,7 +207,7 @@
     $('planHave').addEventListener('input', e => { state.have = e.target.value; state.buys ? renderTotals() : renderWeeks(); save(); });
     $('planStart').addEventListener('change', e => { state.start = e.target.value; state.events = null; state.buys = null; renderWeeks(); save(); });
     $('planReset').onclick = () => { state.events = null; state.buys = null; renderWeeks(); save(); };
-    return { update(week) { perWeek = week; state.buys ? (weeksEl.children.length ? renderTotals() : renderWeeks()) : renderWeeks(); } };
+    return { update(week, perDay, perEventDay) { perWeek = Math.round(week); factoryDay = perDay; eventDay = perEventDay; state.buys ? (weeksEl.children.length ? renderTotals() : renderWeeks()) : renderWeeks(); } };
   })();
 
   const $ = id => document.getElementById(id), form = $('crystalForm'), f = form.elements;
@@ -238,7 +243,7 @@
       ['VS chests', chests * vsDays, chests * vsDays / 6 * eventDays]
     ];
     const week = rows.reduce((a, r) => a + r[1], 0), month = rows.reduce((a, r) => a + r[2], 0) + extra;
-    crystalPlan.update(week);
+    crystalPlan.update(week, factory, (BOSS_DAILY * bossDays + chests * vsDays) / 6);
     $('crystalDay').textContent = fmt(week / 7); $('crystalWeek').textContent = fmt(week); $('crystalMonth').textContent = fmt(month);
     $('crystalMonthLabel').textContent = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     $('crystalRows').innerHTML = rows.map(r => `<tr><th scope="row">${r[0]}</th><td>${fmt(r[1] / 7)}</td><td>${fmt(r[1])}</td><td>${fmt(r[2])}</td></tr>`).join('')
