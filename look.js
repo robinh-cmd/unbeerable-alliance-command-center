@@ -32,16 +32,20 @@
  window.renderRings=function(c){const all=Math.max(1,c.tank+c.air+c.missile+c.unspecified);for(const [id,n] of [['ringTank',c.tank],['ringAir',c.air],['ringMissile',c.missile],['ringNone',c.unspecified]]){const e=$(id);e.setAttribute('stroke-dasharray',n/all*100+' 100');e.classList.toggle('zero',!n)}};
 
  // pictures: saved by the syncs in member_pictures, readable by editors only ---------------------
- let faces={},facesAt=0,facesBusy=false;
+ let faces={},facesWhen={},facesAt=0,facesBusy=false;
  const initials=n=>(n.replace(/[^\p{L}\p{N} ]/gu,'').split(' ').filter(Boolean).map(w=>[...w][0]).join('').slice(0,2)||'?').toUpperCase();
  function face(m,size){const p=m.id&&faces[m.id];return '<span class="face" style="--s:'+size+'px" aria-hidden="true">'+(p?'<img alt="" src="data:image/jpeg;base64,'+p+'">':esc(initials(m.name)))+'</span>'}
  async function loadFaces(){
-  if(!isEditor){if(Object.keys(faces).length){faces={};drawPeople()}facesAt=0;return}
+  if(!isEditor){if(Object.keys(faces).length){faces={};facesWhen={};drawPeople()}facesAt=0;return}
   if(!cloudReady||facesBusy||Date.now()-facesAt<3e5)return;facesBusy=true;facesAt=Date.now();
-  try{const rows=await api('/rest/v1/member_pictures?select=member_id,jpeg_base64&hidden=is.false')||[];
-   const next=Object.fromEntries(rows.filter(r=>/^[A-Za-z0-9+/=]+$/.test(r.jpeg_base64)).map(r=>[r.member_id,r.jpeg_base64]));if(isEditor&&JSON.stringify(next)!==JSON.stringify(faces)){faces=next;drawPeople()}
+  try{
+   // first only the dates, then just the pictures that are new or changed
+   const list=await api('/rest/v1/member_pictures?select=member_id,updated_at&hidden=is.false')||[],when=Object.fromEntries(list.map(r=>[r.member_id,r.updated_at])),need=list.filter(r=>facesWhen[r.member_id]!==r.updated_at).map(r=>r.member_id);let changed=false;
+   for(const id of Object.keys(faces))if(!when[id]){delete faces[id];delete facesWhen[id];changed=true}
+   for(let k=0;k<need.length;k+=25){const part=need.slice(k,k+25),rows=await api('/rest/v1/member_pictures?select=member_id,updated_at,jpeg_base64&hidden=is.false&member_id=in.('+part.join(',')+')')||[];if(!isEditor)break;for(const r of rows)if(/^[A-Za-z0-9+/=]+$/.test(r.jpeg_base64)){faces[r.member_id]=r.jpeg_base64;facesWhen[r.member_id]=r.updated_at;changed=true}if(rows.length)drawPeople()}
+   if(changed)drawPeople();
   }catch(e){/* no pictures yet: initials are shown */}
-  facesBusy=false;
+  facesBusy=false;if(!isEditor&&Object.keys(faces).length){faces={};facesWhen={};drawPeople()}
  }
 
  // members page ----------------------------------------------------------------------------------
