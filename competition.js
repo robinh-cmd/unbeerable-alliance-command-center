@@ -112,9 +112,8 @@ ${open ? detail(p) : ''}`;
       const rule = ruleFor(day);
       const cls = !rule ? (day < t ? 'missing' : 'future') : rule.mode;
       const label = !rule ? (day < t ? 'Not posted' : '') : rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push';
-      const gap = rule && rule.d.source !== 'manual' && rule.d.gaps ? `<em title="Ranks next to the limits that are not on the pictures: an R4 can post that screenshot too">Not on pictures: ${h(rule.d.gaps)}</em>` : '';
       const wait = rule && rule.d.source !== 'manual' && !rule.d.rows_read ? '<em>Pictures not read yet</em>' : '';
-      return `<div class="cmp-day ${cls}" title="${rule?.d?.rows_read ? rule.d.rows_read + ' players read' : ''}"><b>${dt(day)}</b><span>${h(label)}</span>${gap}${wait}</div>`;
+      return `<div class="cmp-day ${cls}" title="${rule?.d?.rows_read ? rule.d.rows_read + ' players read' : ''}"><b>${dt(day)}</b><span>${h(label)}</span>${wait}</div>`;
     }).join('');
     const unmatched = editor() && S.unmatched.length ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">TO FIX</span><h3>Names the reader could not match</h3></div></div>
 <p class="muted small">Pick who it is. The spelling is remembered for the rest of the round.</p>
