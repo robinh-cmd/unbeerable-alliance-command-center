@@ -1,6 +1,6 @@
 // Offline cache for the site's own files only. Database (Supabase) and CDN
 // requests always go straight to the network and are never stored.
-const CACHE = 'unbeerable-v97-crystal-plan';
+const CACHE = 'unbeerable-v98-crystal-passes';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './crystals.js', './favicon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {

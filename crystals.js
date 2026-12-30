@@ -57,6 +57,8 @@
       bounty: ['Bounty Hunter', 'Collect the free bullets daily. Buy the Lv 5 Drone Component Chest first.'],
       glitter: ['Glittering Market', 'Collect the 60 free coins daily. Spend coins on Mythic Gear Blueprints (300 each). Coins carry over.']
     };
+    const PASSES = { ammo: 'Drone Training', mobil: 'Special Training', bounty: 'Hero Growth', glitter: 'Overlord Training' }; // runs together with the shop event
+    const WEAPON_WEEKS = [1, 3, 6]; // season weeks with the Exclusive Weapon pass (starts Thursday)
     const ITEMS = {
       silver: ['Silver Bricks (5,000)', 5000, 50], voucher: ['Total Mobilization voucher', 5000, 20], gold: ['Gold Bricks (500)', 5000, 24],
       advanced: ['Advanced Battle Pass voucher', 5000, 4], premium: ['Premium Battle Pass voucher', 20000, 2],
@@ -74,6 +76,9 @@
     const short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     const eventFor = d => { const w = Math.round((d - SEASON_START) / (7 * DAY)); return w < 0 ? 'none' : w < 8 ? SEASON_WEEKS[w] : OFF_WEEKS[(w - 8) % 4]; };
 
+    const hasWeapon = d => WEAPON_WEEKS.includes(Math.round((d - SEASON_START) / (7 * DAY)) + 1);
+    const passesFor = (w, ev) => [PASSES[ev[w]], hasWeapon(addDays(startDate(), 7 * w)) && 'Exclusive Weapon'].filter(Boolean);
+
     let perWeek = 0, state = { start: key(starts[today.getDay() === 1 ? 0 : 1]), have: '', events: null, buys: null };
     try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') { state.have = String(s.have ?? '').slice(0, 9); if (starts.some(d => key(d) === s.start)) state = { ...state, start: s.start, events: cleanEvents(s.events), buys: cleanBuys(s.buys) }; } } catch {}
     function cleanEvents(e) { return Array.isArray(e) && e.length === WEEKS && e.every(x => Object.hasOwn(EVENTS, x)) ? e : null; }
@@ -90,7 +95,7 @@
     const cost = w => sum(Object.entries(w).map(([k, n]) => ITEMS[k][1] * n));
     function balances(buys) { const m = money(); let b = m.open; return m.earn.map((e, i) => (b += e - cost(buys[i]))); }
 
-    // Best value first: 2 ammo packs, 20 vouchers, 6 Glittering packs, 20 Gold (400 points), 6 Bounty packs, 1,000-coin tier, battle passes.
+    // Best value first: 2 ammo packs, 20 vouchers, 6 Glittering packs, 20 Gold (400 points), 6 Bounty packs, 1,000-coin tier, then one Advanced voucher per pass.
     function suggest() {
       const ev = events(), buys = ev.map(() => ({})), last = WEEKS - 1;
       const room = w => Math.min(...balances(buys).slice(w));
@@ -105,7 +110,8 @@
       }
       add('silver', at('bounty'), 6);
       if ((buys[at('glitter')]?.silver || 0) === 6) add('silver', at('glitter'), 4, 4);
-      add('advanced', last, 4);
+      for (const pass of ['Drone Training', 'Hero Growth', 'Exclusive Weapon', 'Overlord Training']) // one voucher per pass, in the week it runs
+        ev.forEach((_, w) => { if (passesFor(w, ev).includes(pass) && sum(buys.map(b => b.advanced || 0)) < ITEMS.advanced[2]) add('advanced', w, 1); });
       return buys;
     }
     const current = () => state.buys || suggest();
@@ -123,7 +129,8 @@
         const pts = 10 * points(buys, mob);
         return pts >= 400 ? `${pts} points in total: 5 Mythic Gear Blueprints.` : `${pts} points in total. 400 gives 5 Mythic Gear Blueprints.`;
       }
-      return { advanced: 'Use on the Drone Training or Hero Growth pass.', premium: 'Best used on the Drone Training pass.', weekly: 'Only if you need everything in the weekly passes.', diamonds: 'For VIP time or shields.' }[item];
+      if (item === 'advanced' || item === 'premium') { const p = passesFor(w, ev); const use = p.slice(0, Math.max(1, n)); return p.length ? `For the ${use.join(' and ')} pass${use.length > 1 ? 'es' : ''}.` : 'No battle pass this week. Save it for a later one.'; }
+      return { weekly: 'Only if you need everything in the weekly passes.', diamonds: 'For VIP time or shields.' }[item];
     }
     const points = (buys, mob) => sum(buys.slice(0, mob + 1).map(b => (b.voucher || 0) + (b.gold || 0)));
     function blueprints(buys, ev) {
@@ -140,7 +147,7 @@
   <div class="crystal-plan-sum" aria-live="polite"><div><span>To spend</span><strong id="planBudget"></strong></div><div><span>Planned</span><strong id="planSpent"></strong></div><div><span>Left</span><strong id="planLeft"></strong></div><div><span>Mythic blueprints</span><strong id="planBlue"></strong></div></div>
   <p id="planStatus" class="crystal-plan-status" role="status"></p><button type="button" class="secondary" id="planReset">Use suggested plan</button></article>
   <div class="crystal-weeks" id="planWeeks"></div>
-  <p class="muted small">Event weeks are for server 681 and may shift, so check Hot Deals in the game and change the event here if it differs. Shop limits reset on the 1st of each month. Save up for an event before it starts: the plan counts a whole week’s crystals by Sunday. Blueprint numbers are estimates from player guides (cpt-hedge.com, lastwarac.com, lastwarhub.com).</p>`;
+  <p class="muted small">Event and battle pass weeks are for server 681 and may shift, so check Hot Deals in the game and change the event here if it differs. Check a voucher’s description before you use it on a pass. Shop limits reset on the 1st of each month. Save up for an event before it starts: the plan counts a whole week’s crystals by Sunday. Blueprint numbers are estimates from player guides (cpt-hedge.com, lastwarac.com, lastwarhub.com).</p>`;
     const $ = id => document.getElementById(id), weeksEl = $('planWeeks');
     $('planHave').value = state.have;
 
@@ -152,6 +159,7 @@
         return `<article class="panel crystal-week" data-week="${w}"><div class="crystal-week-top"><div><small>Week ${w + 1}</small><b>${short(from)}–${short(addDays(from, 6))}</b></div>
   <select data-event aria-label="Event in week ${w + 1}">${Object.entries(EVENTS).map(([k, v]) => `<option value="${k}"${k === e ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></div>
   <p class="crystal-tip">${EVENTS[e][1]}</p>
+<p class="crystal-pass"><span>Battle pass</span><b>${passesFor(w, ev).map(p => p === 'Exclusive Weapon' ? p + ' (from Thursday)' : p).join(' + ') || 'None'}</b></p>
   ${rows.map(k => `<div class="crystal-buy" data-item="${k}"><div><b>${ITEMS[k][0]}</b><small data-why></small></div><div class="crystal-step"><button type="button" data-step="-1" aria-label="One less ${ITEMS[k][0]}, week ${w + 1}">−</button><input inputmode="numeric" maxlength="2" value="${buys[w][k]}" aria-label="${ITEMS[k][0]}, week ${w + 1}"><button type="button" data-step="1" aria-label="One more ${ITEMS[k][0]}, week ${w + 1}">+</button></div></div>`).join('') || '<p class="crystal-none">Buy nothing. Save this week.</p>'}
   <select data-add aria-label="Add an item to week ${w + 1}"><option value="">+ Add item…</option>${Object.entries(ITEMS).filter(([k]) => !(k in buys[w])).map(([k, v]) => `<option value="${k}">${v[0]}, ${fmt(v[1])}</option>`).join('')}</select>
   <div class="crystal-week-sum"><span>Earn <b data-earn></b></span><span>Spend <b data-spend></b></span><span>Left <b data-left></b></span></div></article>`;
