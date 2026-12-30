@@ -738,3 +738,28 @@ function setDsMailMode(on){
  const show=showPage;showPage=function(id){const r=show.apply(this,arguments);if(id==='settings'&&page.classList.contains('active')){toggle(false);loadTemplates();draw()}return r};
  navItems.forEach(n=>n.onclick=()=>showPage(n.dataset.page));
 })();
+
+// --- Every box can be opened and closed; always closed when a page is opened -----
+(function setupFolding(){
+ const PANELS='section.page article.panel:not(#templatePanel)',openWeeks=new Set(),weeks=document.getElementById('versusWeeks');
+ const heading=p=>p.querySelector(':scope>.panel-head h3');
+ function set(p,open){
+  const b=p.querySelector(':scope>.panel-head>.fold-btn');if(!b)return;
+  p.classList.toggle('folded',!open);b.textContent=open?'Close':'Open';b.setAttribute('aria-expanded',String(open));
+  if(p.parentElement===weeks){const i=[...weeks.children].indexOf(p);if(open)openWeeks.add(i);else openWeeks.delete(i)}
+ }
+ function add(p){
+  const head=p.querySelector(':scope>.panel-head'),h=heading(p);if(!head||!h||head.querySelector(':scope>.fold-btn'))return;
+  const b=document.createElement('button');b.type='button';b.className='secondary fold-btn';h.id=h.id||'foldTitle'+(add.n=(add.n||0)+1);b.id=h.id+'Fold';b.setAttribute('aria-labelledby',b.id+' '+h.id);head.appendChild(b);
+  head.addEventListener('click',e=>{const c=e.target.closest('button,a,input,select,textarea,label');if(c&&c!==b)return;set(p,p.classList.contains('folded'))});
+  set(p,p.parentElement===weeks&&openWeeks.has([...weeks.children].indexOf(p)));
+ }
+ document.querySelectorAll(PANELS).forEach(add);
+ // the Versus weeks are drawn again after every change: keep what was open
+ if(weeks)new MutationObserver(()=>weeks.querySelectorAll(':scope>article.panel').forEach(add)).observe(weeks,{childList:true});
+ // controls outside a box open the box they work on
+ const opens=(id,type,inner)=>document.getElementById(id)?.addEventListener(type,()=>{const p=document.getElementById(inner)?.closest('article.panel');if(p)set(p,true)});
+ opens('memberSearch','input','memberTable');opens('memberSort','change','memberTable');opens('transferAddBtn','click','transferApplicantCount');opens('generateTrainWeekBtn','click','trainSchedule');
+ const show=showPage;showPage=function(id){const r=show.apply(this,arguments),page=document.getElementById(id);if(page?.classList.contains('active'))page.querySelectorAll('article.panel:not(#templatePanel)').forEach(p=>set(p,false));return r};
+ navItems.forEach(n=>n.onclick=()=>showPage(n.dataset.page));
+})();
