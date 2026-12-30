@@ -229,7 +229,7 @@ button.reminder-card{display:block;width:100%;color:inherit;font:inherit;text-al
 .cmp-counts div{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
 .cmp-counts strong{display:block;font-size:30px;line-height:1.1}.cmp-counts span{font-size:12px;color:var(--muted)}
 .cmp-counts .in strong{color:var(--green)}.cmp-counts .out strong{color:var(--red)}.cmp-counts .check strong{color:#ffc46b}
-.cmp-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:8px}
+.cmp-strip{display:grid;gap:8px;margin-bottom:8px}.cmp-week{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;padding:8px;border:1px solid var(--border);border-radius:12px;background:#0c1525}.cmp-week.current{border-color:var(--accent)}.cmp-week-label b{display:block;font-size:14px}.cmp-week-label span{font-size:12px;color:var(--muted)}.cmp-week.current .cmp-week-label b::after{content:' · now';color:var(--accent);font-weight:600}.cmp-week-days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.cmp-day.off{opacity:.35;border-style:dashed}.cmp-day.today{outline:2px solid var(--accent);outline-offset:-2px}
 .cmp-day{border:1px solid var(--border);border-radius:9px;padding:8px 9px;background:var(--panel);font-size:12px}
 .cmp-day b{display:block;font-size:12px}.cmp-day span{color:var(--muted)}
 .cmp-day.eco{border-color:#2f6b55;background:#10241f}.cmp-day.eco span{color:var(--green)}
@@ -252,4 +252,4 @@ button.reminder-card{display:block;width:100%;color:inherit;font:inherit;text-al
 .cmp-unmatched{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
 .cmp-tools summary{cursor:pointer;font-weight:700;margin-top:14px}.cmp-tools code{background:#0c1525;padding:1px 5px;border-radius:5px}
 .cmp-error{color:var(--red)}
-@media(max-width:640px){.cmp-head{flex-direction:column}.cmp-grid{grid-template-columns:1fr 1fr}#competition .panel{padding:16px}}
+@media(max-width:640px){.cmp-week{grid-template-columns:1fr}.cmp-week-label{display:flex;gap:8px;align-items:baseline}.cmp-week-days{grid-template-columns:repeat(3,minmax(0,1fr))}.cmp-head{flex-direction:column}.cmp-grid{grid-template-columns:1fr 1fr}#competition .panel{padding:16px}}

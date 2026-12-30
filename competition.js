@@ -112,12 +112,26 @@ ${open ? detail(p) : ''}`;
     const ins = shown.filter(p => p.status === 'in'), check = shown.filter(p => p.status === 'check'), outs = shown.filter(p => p.status === 'out');
     const counts = { in: list.filter(p => p.status === 'in').length, check: list.filter(p => p.status === 'check').length, out: list.filter(p => p.status === 'out').length };
     const t = todayISO();
-    const strip = vsDays(r).map(day => {
+    const dayBox = day => {
       const rule = ruleFor(day);
       const cls = !rule ? (day < t ? 'missing' : 'future') : rule.mode;
       const label = !rule ? (day < t ? 'Not posted' : '') : rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push';
       const wait = rule && rule.d.source !== 'manual' && !rule.d.rows_read ? '<em>Pictures not read yet</em>' : '';
-      return `<div class="cmp-day ${cls}" title="${rule?.d?.rows_read ? rule.d.rows_read + ' players read' : ''}"><b>${dt(day)}</b><span>${h(label)}</span>${wait}</div>`;
+      return `<div class="cmp-day ${cls}${day === t ? ' today' : ''}" title="${rule?.d?.rows_read ? rule.d.rows_read + ' players read' : ''}"><b>${dt(day)}</b><span>${h(label)}</span>${wait}</div>`;
+    };
+    // One row per VS week (Monday-Saturday); days outside the round are empty slots.
+    const weeks = [];
+    for (const day of vsDays(r)) {
+      const d = new Date(day + 'T12:00:00Z'), mon = new Date(d); mon.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+      const key = mon.toISOString().slice(0, 10);
+      if (!weeks.length || weeks[weeks.length - 1].mon !== key) weeks.push({ mon: key, days: [] });
+      weeks[weeks.length - 1].days.push(day);
+    }
+    const strip = weeks.map((w, i) => {
+      const slots = Array.from({ length: 6 }, (_, k) => { const d = new Date(w.mon + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); });
+      const sat = slots[5], cur = w.days.includes(t) || (t >= w.mon && t <= sat);
+      return `<div class="cmp-week${cur ? ' current' : ''}"><div class="cmp-week-label"><b>Week ${i + 1}</b><span>${dt(w.mon).slice(4)} – ${dt(sat).slice(4)}</span></div>
+<div class="cmp-week-days">${slots.map(s => w.days.includes(s) ? dayBox(s) : `<div class="cmp-day off"><b>${dt(s)}</b><span>${s < r.start_date ? 'Not counted' : ''}</span></div>`).join('')}</div></div>`;
     }).join('');
     const unmatched = editor() && S.unmatched.length ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">TO FIX</span><h3>Names the reader could not match</h3></div></div>
 <p class="muted small">Pick who it is. The spelling is remembered for the rest of the round.</p>
