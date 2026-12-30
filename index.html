@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0c12"><meta name="app-version" content="2026-12-30.7"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a0c12"><meta name="app-version" content="2026-12-30.8"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body>
@@ -60,8 +60,8 @@
 <article class="panel"><div class="panel-head"><div><span class="eyebrow">TRANSFER APPLICANTS</span><h3>Candidate planning table</h3></div><span class="pill" id="transferApplicantCount">0 applicants</span></div><p class="muted">Seat rank drives the capacity calculation. Limits: Elite 0 · Contributor 3 · Pioneer 30 · Follower 40.</p><div class="transfer-table-wrap"><table class="transfer-table"><thead><tr><th>#</th><th>Server</th><th>Name</th><th>Transfer Seat</th><th>Hero Power (M)</th><th>Preferred Alliance</th><th>Group</th><th>Comments</th><th></th></tr></thead><tbody id="transferRows"></tbody></table></div></article></section>
 <section class="page" id="todays-schedule"><div class="section-intro"><div><span class="eyebrow accent">ALLIANCE PLANNING</span><h2>Today’s Schedule</h2><p>Weekly planning, reminders, and secret-task tracking for the alliance.</p></div></div>
 <div class="schedule-sections"><article class="panel daily-email-panel"><div class="panel-head"><div><span class="eyebrow">DAILY EMAIL</span><h3>Today’s alliance message</h3></div><div class="member-actions"><button class="secondary" id="generateDailyEmailBtn">Generate email</button><button class="secondary" id="undoDailyEmailBtn" disabled>Undo</button><button class="secondary" id="copyDailyEmailBtn" disabled>Copy email</button></div></div><p class="muted">Builds today’s message from Weekly Calendar, Reminders, VS Strategy, and Shiny Secret Tasks.</p><textarea id="dailyEmailText" class="train-email-text" readonly placeholder="Select Generate email to build today’s message."></textarea><div id="dailyEmailStatus" class="muted small"></div></article>
-<article class="panel"><div class="panel-head"><div><span class="eyebrow">CALENDAR</span><h3>Weekly Calendar</h3></div><div class="member-actions"><span class="pill" id="rotationBlockLabel">4-week rotation</span><button class="secondary" id="undoRotationBtn">Undo 4 weeks</button><button class="secondary" id="nextRotationBtn">Generate next 4 weeks</button></div></div>
-<p class="muted">Marshal repeats every 2 days and Zombie Siege every 3 days. Canyon Storm is Thursday and Desert Storm is Friday. The next 4-week block continues from the previous block without resetting recurring-event intervals.</p>
+<article class="panel"><div class="panel-head"><div><span class="eyebrow">CALENDAR</span><h3>Weekly Calendar</h3></div><div class="member-actions"><span class="pill" id="rotationBlockLabel">4-week rotation</span><button class="secondary" id="undoRotationBtn">Previous 4 weeks</button><button class="secondary" id="nextRotationBtn">Next 4 weeks</button></div></div>
+<p class="muted">The calendar fills itself. Click a day to add an event, change a time or remove an event.</p>
 <div class="monthly-rotation"><table class="rotation-table"><thead><tr><th>Day</th><th>Week 1</th><th>Week 2</th><th>Week 3</th><th>Week 4</th></tr></thead><tbody id="rotationCalendarBody"></tbody></table></div>
 <div class="rotation-totals" id="rotationTotals"></div>
 <p class="muted small rotation-note" id="rotationRange"></p>
