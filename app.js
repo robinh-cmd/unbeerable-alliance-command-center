@@ -339,7 +339,7 @@ function eventsForDate(d){const saved=scheduleDays[dayKey(d)];return saved?sortE
 // the texts shown in the calendar and on the dashboard (not escaped: use esc)
 function rotationEventsForDate(d){const list=eventsForDate(d),b=list.find(e=>e.kind==='desert_b'),both=b&&list.some(e=>e.kind==='desert_a'),out=[];for(const e of list){if(both&&e===b)continue;if(both&&e.kind==='desert_a')out.push('🌪️ Desert Storm · Team A '+eventTimes(e.time)+' · Team B '+eventTimes(b.time));else out.push(EVENT_KINDS[e.kind].icon+' '+eventTitle(e)+' · '+eventTimes(e.time))}return out.length?out:['🆓 Free time']}
 async function loadSchedule(){if(!cloudReady)return;try{const rows=await api('/rest/v1/schedule_days?select=day,events,updated_at')||[],next=Object.fromEntries(rows.map(r=>[r.day,r]));if(scheduleReady&&JSON.stringify(next)===JSON.stringify(scheduleDays))return;scheduleDays=next;scheduleReady=true;renderSchedule()}catch(e){console.warn('Schedule failed to load',e)}}
-function renderSchedule(){renderRotationCalendar();renderDashboardToday()}
+function renderSchedule(){renderRotationCalendar();renderDashboardToday();document.dispatchEvent(new Event('schedule-changed'))}
 function blockStart(block=rotationBlock){const d=new Date(ROTATION_ANCHOR);d.setDate(d.getDate()+block*28);return d}
 function renderRotationCalendar(){const body=document.getElementById('rotationCalendarBody');if(!body)return;const start=blockStart(),days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],counts={marshal:0,zombie:0,canyon:0,desert:0,other:0,free:0},todayKey=dayKey(allianceNow());body.innerHTML=days.map((name,di)=>'<tr><th>'+name+'</th>'+[0,1,2,3].map(w=>{const d=new Date(start);d.setDate(d.getDate()+w*7+di);const ev=rotationEventsForDate(d),kinds=eventsForDate(d).map(e=>e.kind),key=dayKey(d);if(!kinds.length)counts.free++;if(kinds.some(k=>k.startsWith('desert')))counts.desert++;kinds.forEach(k=>{if(k==='exercise')counts.marshal++;else if(k==='zombie')counts.zombie++;else if(k==='canyon')counts.canyon++;else if(!k.startsWith('desert'))counts.other++});return '<td class="'+(key===todayKey?'cal-today':'')+'"><button type="button" class="cal-day" data-day="'+key+'"><span class="cal-date">'+d.getDate()+' '+MONTHS[d.getMonth()].slice(0,3)+(scheduleDays[key]?'<em>Changed</em>':'')+'</span>'+ev.map(esc).join('<br>')+'</button></td>'}).join('')+'</tr>').join('');document.getElementById('rotationTotals').innerHTML='<div><strong>'+counts.marshal+'</strong><span>🪖 Marshal</span></div><div><strong>'+counts.zombie+'</strong><span>🧟 Zombie Siege</span></div><div><strong>'+counts.canyon+'</strong><span>🏜️ Canyon Storm</span></div><div><strong>'+counts.desert+'</strong><span>🌪️ Desert Storm</span></div><div><strong>'+counts.other+'</strong><span>📌 Other events</span></div><div><strong>'+counts.free+'</strong><span>🆓 Free days</span></div>';const finish=new Date(start);finish.setDate(finish.getDate()+27);document.getElementById('rotationBlockLabel').textContent='Block '+(rotationBlock+1)+' · 4 weeks';const undo=document.getElementById('undoRotationBtn');if(undo)undo.disabled=rotationBlock<=0;document.getElementById('rotationRange').textContent=start.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+' – '+finish.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}
 function todayRotation(){const now=allianceNow(),today=new Date(now),days=Math.floor((today-ROTATION_ANCHOR)/86400000),week=((Math.floor(days/7)%4)+4)%4+1;return{now,week,events:rotationEventsForDate(today)}}
@@ -809,18 +809,18 @@ function setDsMailMode(on){
 })();
 
 // --- Today's Schedule: add, change and remove events per day ----------------------
-(function setupScheduleEditor(){
- const page=document.getElementById('todays-schedule'),intro=page?.querySelector('.section-intro');if(!intro)return;
- const btn=document.createElement('button');btn.type='button';btn.className='primary';btn.id='editTodayBtn';btn.textContent='Edit today’s events';intro.appendChild(btn);
- const box=document.createElement('div');box.className='modal-backdrop';box.id='scheduleModal';box.hidden=true;
- box.innerHTML='<div class="modal schedule-modal" role="dialog" aria-modal="true" aria-labelledby="schTitle"><div class="modal-head"><div><span class="eyebrow">EVENTS</span><h3 id="schTitle"></h3></div><button type="button" class="modal-close" id="schClose" aria-label="Close">×</button></div><div class="sch-nav"><button type="button" class="secondary" id="schPrev">← Day before</button><button type="button" class="secondary" id="schNext">Next day →</button><span class="pill" id="schState"></span></div><div id="schList"></div><div class="sch-add"><div class="tpl-label">Add an event</div><div class="sch-chips" id="schChips"></div><form id="schOwn" class="sch-own" hidden><label>Event name<input id="schName" maxlength="60" autocomplete="off" placeholder="For example Alliance meeting"></label><button type="submit" class="secondary">Add</button></form></div><p class="muted small">Write the time in CET. Server time (ST) is filled in for you. Changes count for this day only.</p><div id="schMsg" class="tpl-check" role="status"></div><div class="modal-actions sch-actions"><button type="button" class="secondary" id="schAuto">Back to automatic</button><button type="button" class="primary" id="schSave">Save day</button></div></div>';
- document.body.appendChild(box);
- const $=id=>document.getElementById(id);let date=null,draft=[],seen='',start='',busy=false,lastFocus=null,leaving=false;
+// Used twice: the "Today's schedule" box at the top of the page (always today) and the
+// pop-up for any day clicked in the calendar.
+function createScheduleEditor(root,{popup}){
+ const body='<div class="schList"></div><div class="sch-add"><div class="tpl-label">Add an event</div><div class="sch-chips schChips"></div><form class="sch-own schOwn" hidden><label>Event name<input class="schName" maxlength="60" autocomplete="off" placeholder="For example Alliance meeting"></label><button type="submit" class="secondary">Add</button></form></div><p class="muted small">Write the time in CET. Server time (ST) is filled in for you. '+(popup?'Changes count for this day only.':'Changes count for today only. Saving also updates the calendar and the dashboard.')+'</p><div class="tpl-check schMsg" role="status"></div><div class="modal-actions sch-actions"><button type="button" class="secondary schAuto">Back to automatic</button><button type="button" class="primary schSave">'+(popup?'Save day':'Save today')+'</button></div>';
+ if(popup)root.innerHTML='<div class="modal schedule-modal" role="dialog" aria-modal="true" aria-labelledby="schTitle"><div class="modal-head"><div><span class="eyebrow">EVENTS</span><h3 id="schTitle" class="schTitle"></h3></div><button type="button" class="modal-close schClose" aria-label="Close">×</button></div><div class="sch-nav"><button type="button" class="secondary schPrev">← Day before</button><button type="button" class="secondary schNext">Next day →</button><span class="pill schState"></span></div>'+body+'</div>';
+ else root.querySelector('.sch-inline').innerHTML=body;
+ const box=root,$=c=>root.querySelector('.'+c);let date=null,draft=[],seen='',start='',busy=false,lastFocus=null,leaving=false;
  const auto=()=>automaticEvents(date),isAuto=kind=>auto().some(e=>e.kind===kind),same=list=>JSON.stringify(sortEvents(list).map(e=>[e.kind,e.time,e.title||'',e.remind??null])),dirty=()=>same(draft)!==start;
  const names=d=>['Sunday',...DAYS][d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()];
  function load(d){date=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const saved=scheduleDays[dayKey(date)];seen=saved?.updated_at||'';draft=eventsForDate(date).map(e=>({...e}));start=same(draft);leaving=false;$('schOwn').hidden=true;$('schName').value='';$('schMsg').innerHTML='';draw()}
  function draw(){
-  $('schTitle').textContent=names(date)+(dayKey(date)===dayKey(allianceNow())?' (today)':'');
+  if(popup)$('schTitle').textContent=names(date)+(dayKey(date)===dayKey(allianceNow())?' (today)':'');
   $('schList').innerHTML=draft.length?draft.map((e,i)=>{const k=EVENT_KINDS[e.kind],t=eventTitle(e);return '<div class="sch-row"><strong>'+k.icon+' '+esc(t)+'</strong><div class="sch-time"><label>CET<input type="time" data-time="'+i+'" value="'+esc(e.time)+'" aria-label="Time in CET for '+esc(t)+'" required></label><span data-st="'+i+'"></span></div><button type="button" class="mini-btn" data-remove="'+i+'" aria-label="Remove '+esc(t)+'">Remove</button>'+(isAuto(e.kind)?'':'<label class="sch-remind"><input type="checkbox" data-remind="'+i+'"'+(e.remind?' checked':'')+'> Remind @everyone on Discord 30 minutes before</label>')+'</div>'}).join(''):'<div class="train-empty">No events. The day is shown as free time.</div>';
   $('schChips').innerHTML=Object.entries(EVENT_KINDS).filter(([k])=>k!=='custom'&&(EVENT_KINDS[k].many||!draft.some(e=>e.kind===k))).map(([k,v])=>'<button type="button" class="mini-btn" data-add="'+k+'">'+v.icon+' '+v.title+'</button>').join('')+'<button type="button" class="mini-btn" data-add="custom" aria-expanded="'+!$('schOwn').hidden+'">📌 Other event</button>';
   state();
@@ -828,13 +828,13 @@ function setDsMailMode(on){
  function state(){
   draft.forEach((e,i)=>{const st=box.querySelector('[data-st="'+i+'"]');if(st)st.textContent=e.time?hourText(e.time,-3)+' ST':''});
   $('schState').textContent=dirty()?'Not saved yet':scheduleDays[dayKey(date)]?'Changed by an R4':'Automatic';
-  $('schSave').disabled=busy||!dirty();$('schSave').textContent=busy?'Saving…':'Save day';$('schAuto').disabled=busy||same(draft)===same(auto());$('schPrev').disabled=$('schNext').disabled=busy;
+  $('schSave').disabled=busy||!dirty();$('schSave').textContent=busy?'Saving…':popup?'Save day':'Save today';$('schAuto').disabled=busy||same(draft)===same(auto());if(popup)$('schPrev').disabled=$('schNext').disabled=busy;
  }
  function msg(t,c){$('schMsg').innerHTML=t?'<p class="'+c+'">'+esc(t)+'</p>':''}
  // first press warns when there are unsaved changes, second press goes on
  function leave(){if(busy)return false;if(dirty()&&!leaving){leaving=true;msg('This day is not saved. Press Save day, or press again to go on without saving.','warn');return false}return true}
  function open(d){lastFocus=document.activeElement;load(d);box.hidden=false;$('schClose').focus()}
- function close(){if(box.hidden||!leave())return;const key=dayKey(date);box.hidden=true;(document.querySelector('[data-day="'+key+'"]')&&lastFocus?.dataset?.day?document.querySelector('[data-day="'+key+'"]'):lastFocus?.isConnected?lastFocus:btn).focus()}
+ function close(){if(box.hidden||!leave())return;const key=dayKey(date);box.hidden=true;(document.querySelector('[data-day="'+key+'"]')&&lastFocus?.dataset?.day?document.querySelector('[data-day="'+key+'"]'):lastFocus)?.focus?.()}
  function move(n){if(!leave())return;const d=new Date(date);d.setDate(d.getDate()+n);load(d)}
  async function save(){
   if(busy)return;
@@ -843,22 +843,36 @@ function setDsMailMode(on){
   busy=true;msg('');state();
   try{const at=await api('/rest/v1/rpc/save_schedule_day',{method:'POST',body:JSON.stringify({p_day:key,p_events:back?null:list,p_seen:seen||null})});
    if(back)delete scheduleDays[key];else scheduleDays[key]={day:key,events:list,updated_at:at};
-   busy=false;renderSchedule();load(date);const mail=$('dailyEmailText')?.value&&key===dayKey(allianceNow());if(mail)$('dailyEmailStatus').textContent='Today’s events were changed. Press Generate email again.';
+   busy=false;renderSchedule();load(date);const mail=document.getElementById('dailyEmailText')?.value&&key===dayKey(allianceNow());if(mail)document.getElementById('dailyEmailStatus').textContent='Today’s events were changed. Press Generate email again.';
    msg(back?'Saved. This day follows the automatic calendar.':'Saved. Everyone sees the new events.'+(mail?' Remember to generate today’s message again.':''),'good');
   }catch(e){busy=false;
-   if(/Someone else changed/.test(e.message)){try{const r=(await api('/rest/v1/schedule_days?select=day,events,updated_at&day=eq.'+key))?.[0];if(r)scheduleDays[key]=r;else delete scheduleDays[key];seen=r?.updated_at||'';start=same(eventsForDate(date));renderSchedule()}catch{}state();msg('Someone else changed this day in the meantime. Yours is not saved yet. Press Save day to replace theirs, or close to keep theirs.','bad')}
+   if(/Someone else changed/.test(e.message)){try{const r=(await api('/rest/v1/schedule_days?select=day,events,updated_at&day=eq.'+key))?.[0];if(r)scheduleDays[key]=r;else delete scheduleDays[key];seen=r?.updated_at||'';start=same(eventsForDate(date));renderSchedule()}catch{}state();msg('Someone else changed this day in the meantime. Yours is not saved yet. Press '+(popup?'Save day':'Save today')+' to replace theirs'+(popup?', or close to keep theirs.':', or refresh the page to see theirs.'),'bad')}
    else{state();msg('Not saved: '+e.message,'bad')}}
  }
- btn.onclick=()=>open(allianceNow());
- document.getElementById('rotationCalendarBody')?.addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b)open(new Date(b.dataset.day+'T12:00:00'))});
- $('schClose').onclick=close;$('schPrev').onclick=()=>move(-1);$('schNext').onclick=()=>move(1);$('schSave').onclick=save;
+ if(popup){$('schClose').onclick=close;$('schPrev').onclick=()=>move(-1);$('schNext').onclick=()=>move(1);box.addEventListener('click',e=>{if(e.target===box)close()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()})}
+ else{
+  // follow the shared schedule and the change of day, but never throw away what someone is typing
+  const today=()=>dayKey(allianceNow()),changed=()=>(scheduleDays[today()]?.updated_at||'')!==seen;
+  const follow=()=>{if(busy)return;if(date&&dayKey(date)!==today()){const lost=dirty();load(allianceNow());if(lost)msg('A new day has started, so today’s events were loaded again.','warn');return}
+   if(!date||changed()&&!dirty()&&!root.querySelector('.sch-inline').contains(document.activeElement))load(allianceNow())};
+  document.addEventListener('schedule-changed',follow);setInterval(follow,60000);follow();
+ }
+ $('schSave').onclick=save;
  $('schAuto').onclick=()=>{draft=auto();leaving=false;msg('');draw()};
- box.addEventListener('click',e=>{if(e.target===box)return close();const a=e.target.closest('[data-add]'),r=e.target.closest('[data-remove]');if(busy)return;
+ box.addEventListener('click',e=>{const a=e.target.closest('[data-add]'),r=e.target.closest('[data-remove]');if(busy)return;
   if(r){draft.splice(+r.dataset.remove,1);leaving=false;msg('');draw()}
   if(a){if(draft.length>=12)return msg('A day can have at most 12 events.','warn');const k=a.dataset.add;leaving=false;msg('');if(k==='custom'){$('schOwn').hidden=!$('schOwn').hidden;draw();if(!$('schOwn').hidden)$('schName').focus()}else{draft.push({kind:k,time:EVENT_KINDS[k].time,...(isAuto(k)?{}:{remind:false})});draw();box.querySelector('[data-time="'+(draft.length-1)+'"]').focus()}}});
  $('schOwn').addEventListener('submit',e=>{e.preventDefault();const t=$('schName').value.replace(/\s+/g,' ').trim();if(!t)return msg('Write a name for the event.','warn');if(draft.length>=12)return msg('A day can have at most 12 events.','warn');draft.push({kind:'custom',title:t,time:'',remind:false});$('schName').value='';$('schOwn').hidden=true;leaving=false;msg('');draw();box.querySelector('[data-time="'+(draft.length-1)+'"]').focus()});
  const change=e=>{const x=e.target;if(x.dataset.time!==undefined)draft[+x.dataset.time].time=x.value.slice(0,5);else if(x.dataset.remind!==undefined)draft[+x.dataset.remind].remind=x.checked;else return;leaving=false;msg('');state()};
  box.addEventListener('input',change);box.addEventListener('change',change);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
- window.addEventListener('beforeunload',e=>{if(!box.hidden&&dirty())e.preventDefault()});
+ window.addEventListener('beforeunload',e=>{if((!popup||!box.hidden)&&dirty())e.preventDefault()});
+ return{open};
+}
+(function setupScheduleEditors(){
+ const today=document.getElementById('todayPanel');if(!today)return;
+ createScheduleEditor(today,{popup:false});
+ const box=document.createElement('div');box.className='modal-backdrop';box.id='scheduleModal';box.hidden=true;document.body.appendChild(box);
+ const editor=createScheduleEditor(box,{popup:true});
+ document.getElementById('rotationCalendarBody')?.addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b)editor.open(new Date(b.dataset.day+'T12:00:00'))});
+ const line=()=>{document.getElementById('todayEventsLine').textContent=rotationEventsForDate(allianceNow()).join('  +  ')};document.addEventListener('schedule-changed',line);setInterval(line,60000);line();
 })();
