@@ -80,20 +80,20 @@
     const passesFor = (w, ev) => [PASSES[ev[w]], hasWeapon(addDays(startDate(), 7 * w)) && 'Exclusive Weapon'].filter(Boolean);
 
     let perWeek = 0, factoryDay = 0, eventDay = 0, state = { start: key(starts[today.getDay() === 1 ? 0 : 1]), have: '', events: null, buys: null };
-    try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') { state.have = String(s.have ?? '').slice(0, 9); if (starts.some(d => key(d) === s.start)) state = { ...state, start: s.start, events: cleanEvents(s.events), buys: cleanBuys(s.buys) }; } } catch {}
+    try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s === 'object') { state.have = String(s.open ?? '').slice(0, 9); if (starts.some(d => key(d) === s.start)) state = { ...state, start: s.start, events: cleanEvents(s.events), buys: cleanBuys(s.buys) }; } } catch {}
     function cleanEvents(e) { return Array.isArray(e) && e.length === WEEKS && e.every(x => Object.hasOwn(EVENTS, x)) ? e : null; }
     function cleanBuys(b) { if (!Array.isArray(b) || b.length !== WEEKS) return null; return b.map(w => Object.fromEntries(Object.entries(w || {}).filter(([k, n]) => Object.hasOwn(ITEMS, k) && Number.isInteger(n) && n >= 0 && n <= 99))); }
-    const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {} };
+    const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ start: state.start, open: state.have, events: state.events, buys: state.buys })); } catch {} };
 
     const startDate = () => starts.find(d => key(d) === state.start) || starts[1];
     const haveNow = () => { const t = state.have.replace(/[\s.,]/g, ''); return t === '' ? 0 : /^\d+$/.test(t) ? Number(t) : NaN; };
     const events = () => state.events || Array.from({ length: WEEKS }, (_, i) => eventFor(addDays(startDate(), 7 * i)));
     // From tomorrow until `end`: factory every day, boss attacks and VS chests not on Sundays.
-    // Today and this week's boss damage reward are left out, since they may already be in "crystals you have now".
+    // Used when the plan starts in the current week. Today and this week's boss damage reward are left out, since they may already be collected.
     function earnedBetween(end) { let n = 0; for (let d = addDays(today, 1); d < end; d = addDays(d, 1)) n += factoryDay + (d.getDay() === 0 ? 0 : eventDay); return Math.round(n); }
     function money() { // crystals at the start, and earned in each week
-      const start = startDate(), wait = Math.round((start - today) / DAY), have = haveNow() || 0, before = wait > 0 ? earnedBetween(start) : 0;
-      return { have, before, open: have + before, earn: Array.from({ length: WEEKS }, (_, i) => i === 0 && wait < 0 ? earnedBetween(addDays(start, 7)) : perWeek) };
+      const start = startDate(), wait = Math.round((start - today) / DAY), open = haveNow() || 0; // starts at 0: nothing is carried over from before the first week
+      return { open, earn: Array.from({ length: WEEKS }, (_, i) => i === 0 && wait < 0 ? earnedBetween(addDays(start, 7)) : perWeek) };
     }
     const cost = w => sum(Object.entries(w).map(([k, n]) => ITEMS[k][1] * n));
     function balances(buys) { const m = money(); let b = m.open; return m.earn.map((e, i) => (b += e - cost(buys[i]))); }
@@ -145,7 +145,7 @@
 
     box.innerHTML = `
   <div class="crystal-plan-head"><span class="eyebrow accent">FREE PLAYER PLAN</span><h2>What to buy: 4 weeks</h2><p>Built from your numbers above, for the most strength without spending money. Change anything you like.</p></div>
-  <article class="panel"><div class="crystal-form crystal-plan-form"><label>Crystals you have now<input id="planHave" inputmode="numeric" placeholder="0" maxlength="9"><small id="planBefore"></small></label>
+  <article class="panel"><div class="crystal-form crystal-plan-form"><label>Crystals at the start (optional)<input id="planHave" inputmode="numeric" placeholder="0" maxlength="9"><small>Leave empty to start at 0</small></label>
   <label>First week<select id="planStart">${starts.map((d, i) => `<option value="${key(d)}">${i === 0 ? 'This week, ' : ''}${short(d)}–${short(addDays(d, 6))}</option>`).join('')}</select></label></div>
   <div class="crystal-plan-sum" aria-live="polite"><div><span>To spend, 4 weeks</span><strong id="planBudget"></strong></div><div><span>Planned</span><strong id="planSpent"></strong></div><div><span>Left</span><strong id="planLeft"></strong></div><div><span>Mythic blueprints</span><strong id="planBlue"></strong></div></div>
   <p id="planStatus" class="crystal-plan-status" role="status"></p><button type="button" class="secondary" id="planReset">Use suggested plan</button></article>
@@ -177,11 +177,10 @@
         const l = c.querySelector('[data-left]'); l.textContent = fmt(bal[w]); l.classList.toggle('bad', bal[w] < 0);
         c.querySelectorAll('.crystal-buy').forEach(r => { const k = r.dataset.item, n = buys[w][k] || 0; r.querySelector('[data-why]').textContent = n ? `${fmt(n * ITEMS[k][1])} crystals. ${why(k, n, w, ev, buys)}` : 'None'; });
       });
-      $('planBefore').textContent = m.before ? `+ about ${fmt(m.before)} you earn from tomorrow until ${short(startDate())}` : '';
       $('planBudget').textContent = fmt(budget); $('planSpent').textContent = fmt(spent); $('planLeft').textContent = fmt(budget - spent); $('planLeft').classList.toggle('bad', budget < spent);
       $('planBlue').textContent = '~' + blueprints(buys, ev);
       const over = Object.keys(ITEMS).filter(k => sum(buys.map(b => b[k] || 0)) > ITEMS[k][2]), low = bal.findIndex(b => b < 0), badHave = Number.isNaN(haveNow());
-      const msg = badHave ? 'Crystals you have now must be a whole number.' : low >= 0 ? `You run short in week ${low + 1} by ${fmt(-bal[low])} crystals. Buy less or move it to a later week.`
+      const msg = badHave ? 'Crystals at the start must be a whole number.' : low >= 0 ? `You run short in week ${low + 1} by ${fmt(-bal[low])} crystals. Buy less or move it to a later week.`
         : over.length ? `More than the monthly shop limit: ${over.map(k => `${ITEMS[k][0]} (max ${ITEMS[k][2]})`).join(', ')}.` : state.buys ? 'Your own plan. It fits your crystals.' : 'Suggested plan. It fits your crystals.';
       $('planStatus').textContent = msg; $('planStatus').classList.toggle('bad', badHave || low >= 0 || over.length > 0);
       $('planReset').disabled = !state.buys && !state.events;
