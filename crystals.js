@@ -115,12 +115,12 @@
       const add = (item, w, want, chunk = 1) => { if (w < 0) return; const n = Math.floor(Math.min(want, Math.max(0, room(w)) / ITEMS[item][1]) / chunk) * chunk; if (n > 0) buys[w][item] = (buys[w][item] || 0) + n; };
       const at = e => ev.indexOf(e), weapon = ev.findIndex((_, w) => passesFor(w, ev).includes('Exclusive Weapon'));
       add('weekly', 0, 1); add('weekly', 1, 1); add('gold', 2, 4, 4); add('gold', 3, 4, 4);
-      add('silver', at('ammo'), 5); add('voucher', at('mobil'), 3);
-      add('advanced', at('ammo'), 1); add('advanced', at('bounty'), 1); add('advanced', at('glitter'), 1);
+      add('silver', at('ammo'), 4); add('voucher', at('mobil'), 3);
+      add('advanced', at('ammo'), 1); add('advanced', at('bounty'), 1); add('advanced', at('glitter'), 1); add('advanced', weapon, 1);
       add('silver', at('glitter'), 6); add('silver', at('bounty'), 6);
       add('premium', at('ammo'), 1);
       add('gold', 1, 8); add('gold', 3, 8);
-      add('advanced', weapon, 1); add('premium', weapon, 1); // only with a higher income
+      add('premium', weapon, 1); // only with a higher income
       add('silver', at('glitter'), 4, 4);
       return buys;
     }
@@ -144,8 +144,11 @@
       const all = ev.flatMap((_, w) => passesFor(w, ev).map(p => ({ p, w })));
       const rank = first => all.slice().sort((a, b) => first.indexOf(a.p) - first.indexOf(b.p));
       ev.forEach((_, w) => pay('week', w, 'weekly', 4));
-      const got = rank(['Drone Training', 'Hero Growth', 'Exclusive Weapon', 'Overlord Training', 'Special Training']).filter(x => pay(x.p, x.w, 'advanced', 1));
-      rank(['Drone Training', state.focus, 'Exclusive Weapon', 'Hero Growth', 'Overlord Training', 'Special Training']).filter(x => got.some(g => g.p === x.p && g.w === x.w)).forEach(x => pay(x.p, x.w, 'premium', 4)); // Premium needs Advanced first
+      // Special Training comes last (gear materials only), unless the player picked it: its 500 bricks would cost the Premium Hero Growth pass.
+      const late = x => x.p === 'Special Training' && state.focus !== x.p;
+      const buy = some => { const got = some.filter(x => pay(x.p, x.w, 'advanced', 1)); rank(['Drone Training', state.focus, 'Exclusive Weapon', 'Hero Growth', 'Overlord Training', 'Special Training']).filter(x => got.some(g => g.p === x.p && g.w === x.w)).forEach(x => pay(x.p, x.w, 'premium', 4)); }; // Premium needs Advanced first
+      const order = rank(['Drone Training', 'Hero Growth', 'Exclusive Weapon', 'Overlord Training', 'Special Training']);
+      buy(order.filter(x => !late(x))); buy(order.filter(late));
       const withWhat = p => { const v = p.filter(x => !x.gold).length, g = sum(p.map(x => x.gold)); return [v && plural(v, 'voucher'), g && `${fmt(g)} Gold Bricks`].filter(Boolean).join(' + '); };
       let gold = 0, adv = 0, prem = 0;
       return ev.map((e, w) => {
