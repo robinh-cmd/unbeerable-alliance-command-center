@@ -659,11 +659,12 @@ function setDsMailMode(on){
   const starts=all.map(r=>r.start_day).sort(),ends=all.map(r=>r.end_day).sort(),shown=showAll?full:all.slice(0,10),best=Math.max(1,all[0].gain),total=all.reduce((n,r)=>n+r.gain,0);
   period.textContent=dayText(starts[0])+' → '+dayText(ends[ends.length-1]);
   const row=(r,i)=>{const nm=isEditor?'<button type="button" class="member-link" data-progress="id:'+esc(r.member_id)+'">'+esc(r.name)+'</button>':'<strong>'+esc(r.name)+'</strong>';
-   if(r.gain===null)return '<li class="no-gain"><span class="top-progress-rank">–</span><span class="top-progress-name">'+nm+'</span><small>'+(r.to>0?esc(compactTHP(r.to))+' · no earlier measurement':'Not measured yet')+'</small><div class="top-progress-bar"></div><b class="flat">—</b></li>';
-   return '<li><span class="top-progress-rank">'+(i+1)+'</span><span class="top-progress-name">'+nm+'</span><small>'+esc(compactTHP(r.from))+' → '+esc(compactTHP(r.to))+(r.gain?' · '+pct(r.from,r.to):'')+(r.start_day!==starts[0]?' · since '+esc(dayText(r.start_day)):'')+'</small><div class="top-progress-bar"><i style="width:'+(r.gain>0?Math.max(1,r.gain/best*100):0).toFixed(1)+'%"></i></div><b class="'+growthClass(r.gain)+'">'+(r.gain?signed(metric,r.gain):'0')+'</b></li>'};
+   if(r.gain===null)return '<li class="no-gain"><span class="top-progress-rank">–</span><span class="top-progress-name">'+(window.progressFace?.(r.member_id)||'')+nm+'</span><small>'+(r.to>0?esc(compactTHP(r.to))+' · no earlier measurement':'Not measured yet')+'</small><div class="top-progress-bar"></div><b class="flat">—</b></li>';
+   return '<li><span class="top-progress-rank">'+(i+1)+'</span><span class="top-progress-name">'+(window.progressFace?.(r.member_id)||'')+nm+'</span><small>'+esc(compactTHP(r.from))+' → '+esc(compactTHP(r.to))+(r.gain?' · '+pct(r.from,r.to):'')+(r.start_day!==starts[0]?' · since '+esc(dayText(r.start_day)):'')+'</small><div class="top-progress-bar"><i style="width:'+(r.gain>0?Math.max(1,r.gain/best*100):0).toFixed(1)+'%"></i></div><b class="'+growthClass(r.gain)+'">'+(r.gain?signed(metric,r.gain):'0')+'</b></li>'};
   list.innerHTML='<ol class="top-progress-list">'+shown.map(row).join('')+'</ol><p class="muted top-progress-note">Ranked by '+METRICS[metric].label+' gained. All measured members together: '+signed(metric,total)+'.</p>';
   allBtn.hidden=full.length<=10;allBtn.textContent=showAll?'Show top 10':'Show all '+full.length+' members';allBtn.setAttribute('aria-expanded',String(showAll));
  }
+ window.redrawProgress=renderTop;
  async function loadTop(){
   if(!cloudReady)return;const no=++loadNo;loadedAt=Date.now();
   try{const d=await api('/rest/v1/rpc/member_progress',{method:'POST',body:JSON.stringify({p_days:daysEl.value?Number(daysEl.value):null})});if(no===loadNo){rows=d||[];renderTop()}}

@@ -32,24 +32,36 @@
  window.renderRings=function(c){const all=Math.max(1,c.tank+c.air+c.missile+c.unspecified);for(const [id,n] of [['ringTank',c.tank],['ringAir',c.air],['ringMissile',c.missile],['ringNone',c.unspecified]]){const e=$(id);e.setAttribute('stroke-dasharray',n/all*100+' 100');e.classList.toggle('zero',!n)}};
 
  // pictures: saved by the syncs in member_pictures, readable by editors only ---------------------
- let faces={},facesWhen={},facesAt=0,facesBusy=false;
+ // kept in this browser (IndexedDB) while an editor is logged in, so they show at once next time;
+ // only new or changed ones are downloaded, and everything is removed at logout
+ let faces={},facesWhen={},facesAt=0,facesBusy=false,roleSeen=false;
+ const store=(mode,work)=>new Promise((ok,no)=>{const o=indexedDB.open('unbeerable-pictures',1);o.onupgradeneeded=()=>o.result.createObjectStore('faces',{keyPath:'id'});o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,t=db.transaction('faces',mode),r=work(t.objectStore('faces'));t.oncomplete=()=>{db.close();ok(r?.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}}});
+ function setFace(id,blob,at){if(faces[id])URL.revokeObjectURL(faces[id]);faces[id]=URL.createObjectURL(blob);facesWhen[id]=at}
+ function dropFace(id){URL.revokeObjectURL(faces[id]);delete faces[id];delete facesWhen[id]}
+ const editorSaved=()=>{const s=readSession(SESSION_KEY);return !!s&&!s.user?.is_anonymous};
+ const facesReady=(async()=>{try{if(!editorSaved())return;const rows=await store('readonly',st=>st.getAll())||[];if(roleSeen&&!isEditor)return;for(const r of rows)setFace(r.id,r.blob,r.at);if(rows.length)drawPeople()}catch(e){/* no storage in this browser: download as usual */}})();
  const initials=n=>(n.replace(/[^\p{L}\p{N} ]/gu,'').split(' ').filter(Boolean).map(w=>[...w][0]).join('').slice(0,2)||'?').toUpperCase();
- function face(m,size){const p=m.id&&faces[m.id];return '<span class="face" style="--s:'+size+'px" aria-hidden="true">'+(p?'<img alt="" src="data:image/jpeg;base64,'+p+'">':esc(initials(m.name)))+'</span>'}
+ function face(m,size){const p=m.id&&faces[m.id];return '<span class="face" style="--s:'+size+'px" aria-hidden="true">'+(p?'<img alt="" src="'+p+'">':esc(initials(m.name)))+'</span>'}
  async function loadFaces(){
-  if(!isEditor){if(Object.keys(faces).length){faces={};facesWhen={};drawPeople()}facesAt=0;return}
+  if(!isEditor){if(!roleSeen)return;const had=Object.keys(faces);had.forEach(dropFace);if(had.length)drawPeople();facesAt=0;if(editorCheckOk||!editorSaved())store('readwrite',st=>st.clear()).catch(()=>{});return}
   if(!cloudReady||facesBusy||Date.now()-facesAt<3e5)return;facesBusy=true;facesAt=Date.now();
   try{
+   await facesReady;
    // first only the dates, then just the pictures that are new or changed
-   const list=await api('/rest/v1/member_pictures?select=member_id,updated_at&hidden=is.false')||[],when=Object.fromEntries(list.map(r=>[r.member_id,r.updated_at])),need=list.filter(r=>facesWhen[r.member_id]!==r.updated_at).map(r=>r.member_id);let changed=false;
-   for(const id of Object.keys(faces))if(!when[id]){delete faces[id];delete facesWhen[id];changed=true}
-   for(let k=0;k<need.length;k+=25){const part=need.slice(k,k+25),rows=await api('/rest/v1/member_pictures?select=member_id,updated_at,jpeg_base64&hidden=is.false&member_id=in.('+part.join(',')+')')||[];if(!isEditor)break;for(const r of rows)if(/^[A-Za-z0-9+/=]+$/.test(r.jpeg_base64)){faces[r.member_id]=r.jpeg_base64;facesWhen[r.member_id]=r.updated_at;changed=true}if(rows.length)drawPeople()}
-   if(changed)drawPeople();
-  }catch(e){/* no pictures yet: initials are shown */}
-  facesBusy=false;if(!isEditor&&Object.keys(faces).length){faces={};facesWhen={};drawPeople()}
+   const list=await api('/rest/v1/member_pictures?select=member_id,updated_at&hidden=is.false')||[],when=Object.fromEntries(list.map(r=>[r.member_id,r.updated_at])),gone=Object.keys(faces).filter(id=>!when[id]),need=list.filter(r=>facesWhen[r.member_id]!==r.updated_at).map(r=>r.member_id),parts=[];
+   if(gone.length&&isEditor){gone.forEach(dropFace);drawPeople();store('readwrite',st=>{gone.forEach(id=>st.delete(id))}).catch(()=>{})}
+   while(need.length)parts.push(need.splice(0,20));
+   await Promise.all(parts.map(async part=>{
+    const rows=await api('/rest/v1/member_pictures?select=member_id,updated_at,jpeg_base64&hidden=is.false&member_id=in.('+part.join(',')+')')||[];if(!isEditor)return;
+    const fresh=rows.filter(r=>/^[A-Za-z0-9+/=]+$/.test(r.jpeg_base64)).map(r=>({id:r.member_id,at:r.updated_at,blob:new Blob([Uint8Array.from(atob(r.jpeg_base64),c=>c.charCodeAt(0))],{type:'image/jpeg'})}));
+    for(const f of fresh)setFace(f.id,f.blob,f.at);if(fresh.length){drawPeople();store('readwrite',st=>{fresh.forEach(f=>st.put(f))}).catch(()=>{})}
+   }));
+  }catch(e){facesAt=0;/* no pictures yet: initials are shown */}
+  facesBusy=false;if(!isEditor)loadFaces();
  }
 
  // members page ----------------------------------------------------------------------------------
- let list=[],rank='All',by='kills',showAll=false,allCards=false;
+ let list=[],rank='All',by='thp',showAll=false,allCards=false;
  const thp=m=>{const n=parseTHP(m.power);return n?compactTHP(n):'—'},kills=m=>Number(m.kills)?compactTHP(Number(m.kills)):'—',badge=m=>m.active===false?'<span class="rank-badge off">Inactive</span>':m.game_rank?'<span class="rank-badge">'+esc(m.game_rank)+'</span>':'';
  const pills=(id,items,now)=>put(id,items.map(([v,t])=>'<button type="button" data-pick="'+esc(v)+'" aria-pressed="'+(v===now)+'">'+esc(t)+'</button>').join(''));
  const card=(m,size,more)=>'<button type="button" class="member-card'+(m.active===false?' off':'')+'" data-progress="'+esc(memberKey(m))+'">'+face(m,size)+'<span><span class="card-name"><strong>'+esc(m.name)+'</strong>'+(more?badge(m):'')+'</span><small>'+thp(m)+' THP</small>'+(more?'<small>'+kills(m)+' kills'+(m.type?' · '+esc(m.type[0].toUpperCase()+m.type.slice(1)):'')+'</small>':'')+'</span></button>';
@@ -64,16 +76,22 @@
  }
  function drawRanking(){
   const val=m=>by==='thp'?parseTHP(m.power):Number(m.kills)||0,all=activeMembers().filter(m=>val(m)>0).sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name)),unit=by==='thp'?'THP':'kills',rest=all.slice(3,showAll?undefined:10),top=rest.length?val(rest[0]):1;
-  pills('rankingTabs',[['kills','Kills'],['thp','THP']],by);
+  pills('rankingTabs',[['thp','THP'],['kills','Kills']],by);
   put('podium',all.slice(0,3).map((m,i)=>'<'+(isEditor?'button type="button" data-progress="'+esc(memberKey(m))+'"':'div')+' style="--c:'+['#f0b445','#c9d5e8','#d9925f'][i]+'"><em>'+['1st','2nd','3rd'][i]+'</em>'+face(m,96)+'<strong>'+esc(m.name)+'</strong><b>'+compactTHP(val(m))+'</b><small>'+unit+'</small></'+(isEditor?'button':'div')+'>').join('')||'<div class="train-empty">Nothing to rank yet. It fills in after the next sync.</div>');
   put('rankList',rest.map((m,i)=>'<li><span>'+(i+4)+'</span>'+face(m,46)+'<div>'+(isEditor?'<button type="button" class="member-link" data-progress="'+esc(memberKey(m))+'">'+esc(m.name)+'</button>':'<strong class="rank-name">'+esc(m.name)+'</strong>')+'<small>'+esc(m.game_rank||'')+'</small></div><i style="--w:'+(val(m)/top*100).toFixed(1)+'%"></i><b>'+compactTHP(val(m))+'</b></li>').join(''));
   $('rankAll').hidden=all.length<=10;$('rankAll').textContent=showAll?'Show top 10':'Show all '+all.length+' members';
  }
- function drawPeople(){drawMembers();drawRanking()}
+ function drawPeople(){drawMembers();drawRanking();window.redrawProgress?.()}
+ window.progressFace=id=>{const m=members.find(x=>x.id===id);return m?face(m,34):''};
  window.renderMemberLook=function(rows){list=rows;drawPeople();loadFaces()};
  $('memberRanks').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){rank=b.dataset.pick;drawMembers();$('memberRanks').querySelector('[aria-pressed=true]').focus()}};
  $('memberAll').onclick=()=>{allCards=!allCards;drawMembers();if(!allCards)$('memberRanks').scrollIntoView({block:'center'})};
- $('rankingTabs').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){by=b.dataset.pick;drawRanking();$('rankingTabs').querySelector('[aria-pressed=true]').focus()}};
+ $('rankingTabs').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){by=b.dataset.pick;drawRanking();followGrowth();$('rankingTabs').querySelector('[aria-pressed=true]').focus()}};
+ // the growth list is one box: under the ranking it is open and follows THP/Kills, on the dashboard it is closed as before
+ const growth=$('topProgressPanel'),home=document.createComment('growth list');growth.before(home);
+ function followGrowth(){$('growthHint').textContent='Who gained the most '+(by==='thp'?'THP':'kills');const b=growth.querySelector('[data-progress-metric="'+by+'"]');if(!b.classList.contains('active'))b.click()}
+ const page=showPage;showPage=function(id){const r=page.apply(this,arguments);if($('ranking').classList.contains('active')){$('growthSlot').append(growth);if(growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click();followGrowth()}else if(growth.parentElement!==home.parentElement){home.after(growth);if(!growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click()}return r};
+ navItems.forEach(n=>n.onclick=()=>showPage(n.dataset.page));if($('ranking').classList.contains('active'))showPage('ranking');
  $('rankAll').onclick=()=>{showAll=!showAll;drawRanking();if(!showAll)$('ranking').scrollIntoView({block:'start'})};
  // picture and Edit button in the progress pop-up
  window.decorateProgress=function(m,key,close){
@@ -81,6 +99,6 @@
   if(isEditor){const b=document.createElement('button');b.type='button';b.className='mini-btn progress-edit';b.textContent='Edit member';b.onclick=()=>{close();openMember(key)};$('progressSub').appendChild(b)}
  };
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
- const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);facesAt=0;loadFaces();renderOverview();drawRanking();return r};
+ const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);roleSeen=true;facesAt=0;loadFaces();renderOverview();drawRanking();return r};
  renderOverview();renderMembers();setInterval(renderOverview,20000);
 })();
