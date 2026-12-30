@@ -129,7 +129,7 @@
 
 .member-toolbar select{background:#0c1525;border:1px solid var(--border);border-radius:8px;color:var(--text);padding:10px 12px;min-width:230px}@media(max-width:560px){.member-toolbar{display:grid;grid-template-columns:1fr auto;gap:8px}.member-toolbar input{grid-column:1/-1}.member-toolbar select{min-width:0;width:100%}}
 .auth-btn{padding:8px 12px}.role-badge{width:auto!important;min-width:34px;padding:0 10px;border-radius:17px!important;font-size:11px!important}.role-badge.viewer-badge{background:#17243b!important;color:var(--muted)}body.viewer .editor-only,body.viewer .row-actions,body.viewer #memberTable th:last-child{display:none!important}body.viewer select:disabled,body.viewer input:disabled{opacity:.75;cursor:default}
-.viewer-nav-hint{display:none;margin-top:10px;text-align:left;border:1px dashed var(--border);background:transparent;color:var(--muted);border-radius:9px;padding:11px 13px;font-size:12px;line-height:1.5;cursor:pointer}.viewer-nav-hint b{color:#fff}body.viewer .viewer-nav-hint{display:block}body.viewer .nav-item:not([data-page="dashboard"]):not([data-page="crystals"]):not([data-page="ranking"]){display:none!important}
+.viewer-nav-hint{display:none;margin-top:10px;text-align:left;border:1px dashed var(--border);background:transparent;color:var(--muted);border-radius:9px;padding:11px 13px;font-size:12px;line-height:1.5;cursor:pointer}.viewer-nav-hint b{color:#fff}body.viewer .viewer-nav-hint{display:block}body.viewer .nav-item:not([data-page="dashboard"]):not([data-page="crystals"]):not([data-page="ranking"]):not([data-page="competition"]){display:none!important}
 .ds-mail-squads{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:6px 0 12px}.ds-mail-squad{border:1px solid var(--border);background:#0c1525;border-radius:10px;padding:12px}.ds-mail-squad-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px;font-size:12px}.ds-mail-squad-head span{color:var(--accent2);font-weight:800;white-space:nowrap}.ds-mail-squad>div:not(.ds-mail-squad-head){display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-top:1px solid #1f2d45}.ds-mail-squad em{font-style:normal;color:var(--muted)}.ds-mail-squad small{display:block;color:var(--muted);font-size:11px;letter-spacing:.08em;margin-top:6px;text-transform:uppercase}
 #desert-storm [hidden]{display:none!important}
 .ds-mail-intro{font-size:12px;margin:0 0 12px}
@@ -220,3 +220,36 @@ button.reminder-card{display:block;width:100%;color:inherit;font:inherit;text-al
 #growthSlot .panel-head h3,#growthSlot .fold-btn,#growthSlot .top-progress-tabs{display:none}#growthSlot .panel-head{cursor:default;margin-bottom:0;justify-content:flex-end}#growthSlot .top-progress-controls{justify-content:flex-start}#growthSlot .panel-head{float:right}
 .page{scroll-margin-top:240px}
 .podium{margin-top:0}
+/* Competition (ReezOr's VS contest) */
+.cmp{max-width:1000px;margin:0 auto}#competition .panel{margin:0 0 14px;padding:20px}#competition h3{margin:0 0 6px;font-size:16px}
+.cmp-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between}.cmp-head p{margin:6px 0 0;font-size:13px;line-height:1.5}
+.cmp-round{display:grid;gap:4px;font-size:12px;color:var(--muted);min-width:140px}
+#competition select,#competition input{min-height:42px;padding:0 10px;border-radius:9px;border:1px solid var(--border);background:#0c1525;color:var(--text)}
+.cmp-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+.cmp-counts div{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.cmp-counts strong{display:block;font-size:30px;line-height:1.1}.cmp-counts span{font-size:12px;color:var(--muted)}
+.cmp-counts .in strong{color:var(--green)}.cmp-counts .out strong{color:var(--red)}.cmp-counts .check strong{color:#ffc46b}
+.cmp-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:8px}
+.cmp-day{border:1px solid var(--border);border-radius:9px;padding:8px 9px;background:var(--panel);font-size:12px}
+.cmp-day b{display:block;font-size:12px}.cmp-day span{color:var(--muted)}
+.cmp-day.eco{border-color:#2f6b55;background:#10241f}.cmp-day.eco span{color:var(--green)}
+.cmp-day.push{border-color:#5a4a9a;background:#191f3d}.cmp-day.push span{color:var(--accent)}
+.cmp-day.missing span{color:#ffc46b}.cmp-day em{display:block;font-style:normal;font-size:11px;color:#ffc46b;margin-top:2px}.cmp-day.future{opacity:.55}
+.cmp-updated{margin:0 0 14px}
+#competition .cmp-search{width:100%;margin:0 0 6px}
+.cmp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:18px}
+.cmp-player{display:flex;flex-direction:column;gap:3px;text-align:left;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;font:inherit;min-height:56px}
+.cmp-player:hover,.cmp-player.open{border-color:var(--accent)}
+.cmp-player.in{border-left:4px solid var(--green)}.cmp-player.check{border-left:4px solid #ffc46b}.cmp-player.out{border-left:4px solid var(--red);opacity:.85}
+.cmp-name{font-weight:700;font-size:14px;overflow-wrap:anywhere}.cmp-sub,.cmp-why{font-size:12px;color:var(--muted)}.cmp-why{color:#ffb3bc}
+.cmp-detail{grid-column:1/-1;background:#0c1525;border:1px solid var(--border);border-radius:11px;padding:12px;overflow-x:auto}
+.cmp-detail table,.cmp-log{width:100%;border-collapse:collapse;font-size:13px}.cmp-detail th,.cmp-detail td,.cmp-log th,.cmp-log td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+.cmp-detail th,.cmp-log th{font-size:11px;color:var(--muted);font-weight:700}
+#competition .ok{color:var(--green)}#competition .bad{color:var(--red)}#competition .warn{color:#ffc46b}
+.cmp-flag{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:#3a2f12;color:#ffc46b;font-size:11px;cursor:help}
+.cmp-edit{display:flex;gap:6px;flex-wrap:wrap}#competition .cmp-edit input{width:120px;min-height:34px}#competition .cmp-edit button{min-height:34px;padding:0 10px}
+.cmp-override,.cmp-dayform{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}.cmp-override label,.cmp-dayform label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.cmp-unmatched{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.cmp-tools summary{cursor:pointer;font-weight:700;margin-top:14px}.cmp-tools code{background:#0c1525;padding:1px 5px;border-radius:5px}
+.cmp-error{color:var(--red)}
+@media(max-width:640px){.cmp-head{flex-direction:column}.cmp-grid{grid-template-columns:1fr 1fr}#competition .panel{padding:16px}}
