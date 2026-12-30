@@ -53,7 +53,7 @@
     const EVENTS = {
       none: ['No shop event', 'Nothing to buy for this week. Save your crystals.'],
       ammo: ['Ammo Bonanza', 'Do all free tasks (110 ammo). Reach level 20 for 2 Mythic Gear Blueprints, then stop.'],
-      mobil: ['Total Mobilization', 'Use coupons on exclusive weapon shards for your main team first, then drone chip material.'],
+      mobil: ['Total Mobilization', 'Buy the 10 daily shards every day of the event. They cost 10 coupons a day.'],
       bounty: ['Bounty Hunter', 'Collect the free bullets daily. Buy the Lv 5 Drone Component Chest first.'],
       glitter: ['Glittering Market', 'Collect the 60 free coins daily. Spend coins on Mythic Gear Blueprints (300 each). Coins carry over.']
     };
@@ -98,23 +98,21 @@
     const cost = w => sum(Object.entries(w).map(([k, n]) => ITEMS[k][1] * n));
     function balances(buys) { const m = money(); let b = m.open; return m.earn.map((e, i) => (b += e - cost(buys[i]))); }
 
-    // Best value first: 2 ammo packs, 20 vouchers, 6 Glittering packs, 20 Gold (400 points), 6 Bounty packs, 1,000-coin tier, then one Advanced voucher per pass.
+    // Robin's plan (2026-12-30), most important first, so smaller incomes lose the least important things.
+    // Weekly pass every week: 2 vouchers, then 4 Gold Brick purchases (2,000 bricks) a week. All 24 Gold Bricks are bought for weekly and battle passes.
     function suggest() {
-      const ev = events(), buys = ev.map(() => ({})), last = WEEKS - 1;
+      const ev = events(), buys = ev.map(() => ({}));
       const room = w => Math.min(...balances(buys).slice(w));
-      const add = (item, w, want, chunk = 1) => { if (w < 0) return 0; const n = Math.floor(Math.min(want, Math.max(0, room(w)) / ITEMS[item][1]) / chunk) * chunk; if (n > 0) buys[w][item] = (buys[w][item] || 0) + n; return n; };
-      const at = e => ev.indexOf(e), mob = at('mobil');
-      add('silver', at('ammo'), 2, 2);
-      const v = add('voucher', mob, 20);
-      add('silver', at('glitter'), 6);
-      if (!(v === 20 && add('gold', mob, 20, 20))) { // not enough yet: collect for the next Total Mobilization
-        if (mob < 0) add('voucher', last, 20);
-        if (mob < 0 || v === 20) add('gold', last, 20, 20);
-      }
-      add('silver', at('bounty'), 6);
-      if ((buys[at('glitter')]?.silver || 0) === 6) add('silver', at('glitter'), 4, 4);
-      for (const pass of ['Drone Training', 'Hero Growth', 'Exclusive Weapon', 'Overlord Training']) // one voucher per pass, in the week it runs
-        ev.forEach((_, w) => { if (passesFor(w, ev).includes(pass) && sum(buys.map(b => b.advanced || 0)) < ITEMS.advanced[2]) add('advanced', w, 1); });
+      const add = (item, w, want, chunk = 1) => { if (w < 0) return; const n = Math.floor(Math.min(want, Math.max(0, room(w)) / ITEMS[item][1]) / chunk) * chunk; if (n > 0) buys[w][item] = (buys[w][item] || 0) + n; };
+      const at = e => ev.indexOf(e), weapon = ev.findIndex((_, w) => passesFor(w, ev).includes('Exclusive Weapon'));
+      add('weekly', 0, 1); add('weekly', 1, 1); add('gold', 2, 4, 4); add('gold', 3, 4, 4);
+      add('silver', at('ammo'), 5); add('voucher', at('mobil'), 3);
+      add('advanced', at('ammo'), 1); add('advanced', at('bounty'), 1); add('advanced', at('glitter'), 1);
+      add('silver', at('glitter'), 6); add('silver', at('bounty'), 6);
+      add('premium', at('ammo'), 1);
+      add('gold', 1, 8); add('gold', 3, 8);
+      add('advanced', weapon, 1); add('premium', weapon, 1); // only with a higher income
+      add('silver', at('glitter'), 4, 4);
       return buys;
     }
     const current = () => state.buys || suggest();
@@ -127,24 +125,31 @@
         if (ev[w] === 'bounty') return n > 6 ? `6 × Value Pack II and ${Math.floor((n - 6) / 2)} × Value Pack III.` : `${n} × Value Pack II (80 bullets each).`;
         return 'No Silver Brick event this week. Keep them for the next one.';
       }
-      if (item === 'voucher' || item === 'gold') {
-        if (mob < 0 || w > mob) return 'Save for the next Total Mobilization.';
-        const pts = 10 * points(buys, mob);
-        return pts >= 400 ? `${pts} points in total: 5 Mythic Gear Blueprints.` : `${pts} points in total. 400 gives 5 Mythic Gear Blueprints.`;
+      if (item === 'voucher') {
+        if (mob !== w) return 'Save for the next Total Mobilization.';
+        const c = coupons(n); return `${c.total} coupons with bonuses${c.unused ? `, ${c.unused} left over (pack sizes are 1, 2, 4 and 10)` : ''}. The 10 daily shards cost 10 coupons a day.`;
       }
-      if (item === 'advanced' || item === 'premium') { const p = passesFor(w, ev); const use = p.slice(0, Math.max(1, n)); return p.length ? `For the ${use.join(' and ')} pass${use.length > 1 ? 'es' : ''}.` : 'No battle pass this week. Save it for a later one.'; }
-      return { weekly: 'Only if you need everything in the weekly passes.', diamonds: 'For VIP time or shields.' }[item];
+      if (item === 'gold') {
+        const rest = buys[w].weekly ? n : n - 4;
+        return (buys[w].weekly ? '' : n >= 4 ? '4 for this week’s weekly pass. ' : 'A weekly pass costs 4. ') + (rest > 0 ? `${rest} for battle passes: Advanced costs 1, Premium 4.` : '');
+      }
+      if (item === 'advanced' || item === 'premium') { const p = passesFor(w, ev); const use = p.slice(0, Math.max(1, n)); return p.length ? `For the ${use.join(' and ')} pass${use.length > 1 ? 'es' : ''}.${item === 'premium' ? ' Needs Advanced first.' : ''}` : 'No battle pass this week. Save it for a later one.'; }
+      return { weekly: 'This week’s weekly pass, all five in one.', diamonds: 'For VIP time or shields.' }[item];
     }
-    const points = (buys, mob) => sum(buys.slice(0, mob + 1).map(b => (b.voucher || 0) + (b.gold || 0)));
+    function coupons(n) { // vouchers -> coupons. Each small pack once per event; Deluxe and Super twice.
+      let fit = new Set([0]); for (const s of [1, 2, 4, 10, 10, 20, 20]) fit = new Set([...fit, ...[...fit].map(x => x + s)]);
+      const used = Math.max(...[...fit].filter(x => x <= n)); let total = used * 10;
+      for (const [need, bonus] of [[20, 20], [70, 40], [200, 100]]) if (used * 10 >= need) total += bonus;
+      return { total, unused: n - used };
+    }
     function blueprints(buys, ev) {
-      let n = 0; const mob = ev.indexOf('mobil');
-      if (mob >= 0 && points(buys, mob) >= 40) n += 5;
+      let n = 0;
       ev.forEach((e, i) => { const s = buys[i].silver || 0; if (e === 'ammo' && s >= 2) n += 2; if (e === 'glitter') n += Math.min(5, Math.floor((360 + Math.min(6, s) * 80 + Math.min(15, Math.floor(Math.max(0, s - 6) / 2)) * 100) / 300)); });
       return n;
     }
 
     box.innerHTML = `
-  <div class="crystal-plan-head"><span class="eyebrow accent">FREE PLAYER PLAN</span><h2>What to buy: 4 weeks</h2><p>Built from your numbers above, for the most strength without spending money. Change anything you like.</p></div>
+  <div class="crystal-plan-head"><span class="eyebrow accent">FREE PLAYER PLAN</span><h2>What to buy: 4 weeks</h2><p>Built from your numbers above, for the most strength without spending money. A weekly pass every week comes first. Change anything you like.</p></div>
   <article class="panel"><div class="crystal-form crystal-plan-form"><label>Crystals at the start (optional)<input id="planHave" inputmode="numeric" placeholder="0" maxlength="9"><small>Leave empty to start at 0</small></label>
   <label>First week<select id="planStart">${starts.map((d, i) => `<option value="${key(d)}">${i === 0 ? 'This week, ' : ''}${short(d)}–${short(addDays(d, 6))}</option>`).join('')}</select></label></div>
   <div class="crystal-plan-sum" aria-live="polite"><div><span>To spend, 4 weeks</span><strong id="planBudget"></strong></div><div><span>Planned</span><strong id="planSpent"></strong></div><div><span>Left</span><strong id="planLeft"></strong></div><div><span>Mythic blueprints</span><strong id="planBlue"></strong></div></div>
