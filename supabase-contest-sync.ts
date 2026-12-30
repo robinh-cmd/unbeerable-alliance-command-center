@@ -129,16 +129,17 @@ function coverage(rows, min, cap, nPlayers) {
   const gaps = [];
   if (!rows.length) return { complete: false, gaps: ['no rows'] };
   const first = rows[0], last = rows[rows.length - 1];
-  if (first.rank > 1 && (cap || first.points < min)) gaps.push(`1-${first.rank - 1}`);
+  if (first.rank > 1 && (cap || first.points < min)) gaps.push(`above #${first.rank}`);
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1], b = rows[i];
     if (b.rank <= a.rank + 1) continue;
     const hidesCap = cap && a.points > cap;      // ranks below a could still be over the cap
     const hidesMin = b.points < min;             // ranks above b could already be under the minimum
-    if (hidesCap || hidesMin) gaps.push(`${a.rank + 1}-${b.rank - 1}`);
+    if (hidesCap && hidesMin) gaps.push(`#${a.rank + 1}-${b.rank - 1}`);
+    else if (hidesCap) gaps.push(`below #${a.rank}`);
+    else if (hidesMin) gaps.push(`above #${b.rank}`);
   }
-  if (cap && last.points > cap) gaps.push(`${last.rank + 1}+`);
-  if (last.points >= min && last.rank < nPlayers) gaps.push(`${last.rank + 1}-${nPlayers}`);
+  if ((cap && last.points > cap) || (last.points >= min && last.rank < nPlayers)) gaps.push(`below #${last.rank}`);
   return { complete: gaps.length === 0, gaps };
 }
 
