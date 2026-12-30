@@ -101,7 +101,8 @@
     function cleanEvents(e) { return Array.isArray(e) && e.length === WEEKS && e.every(x => Object.hasOwn(EVENTS, x)) ? e : null; }
     function cleanBuys(b) { if (!Array.isArray(b) || b.length !== WEEKS) return null; return b.map(w => Object.fromEntries(Object.entries(w || {}).filter(([k, n]) => Object.hasOwn(ITEMS, k) && Number.isInteger(n) && n >= 0 && n <= 99))); }
     // A saved plan that is just an earlier suggestion is not the player's own: follow the new suggestion instead. Add the old amounts here when suggest() changes.
-    const EARLIER = [[{ silver: 5, advanced: 1, premium: 1, weekly: 1 }, { voucher: 3, gold: 8, weekly: 1 }, { silver: 6, gold: 4, advanced: 1 }, { silver: 6, gold: 12, advanced: 1 }]];
+    const EARLIER = [[{ silver: 5, advanced: 1, premium: 1, weekly: 1 }, { voucher: 3, gold: 8, weekly: 1 }, { silver: 6, gold: 4, advanced: 1 }, { silver: 6, gold: 12, advanced: 1 }],
+      [{ silver: 4, advanced: 1, premium: 1, weekly: 1 }, { voucher: 3, gold: 8, weekly: 1 }, { silver: 6, gold: 4, advanced: 2 }, { silver: 6, gold: 12, advanced: 1 }]];
     const same = (a, b) => a.every((w, i) => Object.keys(ITEMS).every(k => (w[k] || 0) === (b[i][k] || 0)));
     if (state.buys && EARLIER.some(x => same(x, state.buys))) state.buys = null;
     const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ start: state.start, focus: state.focus, open: state.have, events: state.events, buys: state.buys, done: state.done })); } catch {} };
@@ -118,7 +119,13 @@
 
     // Robin's plan (2026-12-30), most important first, so smaller incomes lose the least important things.
     // Weekly pass every week: 2 vouchers, then 4 Gold Brick purchases (2,000 bricks) a week. All 24 Gold Bricks are bought for weekly and battle passes.
+    // Ammo Bonanza has 5 packs, so 5 Silver Bricks. If the 5th does not fit, Bounty Hunter gets one less. Never at the cost of a pass or a Gold Brick.
     function suggest() {
+      const four = build(4, 6), ev = events(), golds = b => sum(b.map(w => w.gold || 0));
+      const passes = b => uses(b, ev).flat().map(x => x[0] + (x[2] || '')).filter(x => x.includes(' pass,')).join();
+      return [build(5, 6), build(5, 5)].find(b => passes(b) === passes(four) && golds(b) >= golds(four)) || four;
+    }
+    function build(ammo, bounty) {
       const ev = events(), buys = ev.map(() => ({}));
       const room = w => Math.min(...balances(buys).slice(w));
       const add = (item, w, want, chunk = 1) => {
@@ -128,9 +135,9 @@
       };
       const at = e => ev.indexOf(e), weapon = ev.map((_, w) => w).filter(w => passesFor(w, ev).includes('Exclusive Weapon'));
       ev.forEach((_, w) => add('weekly', w, 1) || add('gold', w, 4, 4));
-      add('silver', at('ammo'), 4); add('voucher', at('mobil'), 3);
+      add('silver', at('ammo'), ammo); add('voucher', at('mobil'), 3);
       add('advanced', at('ammo'), 1); add('advanced', at('bounty'), 1); add('advanced', at('glitter'), 1); weapon.slice(-1).forEach(w => add('advanced', w, 1));
-      add('silver', at('glitter'), 6); add('silver', at('bounty'), 6);
+      add('silver', at('glitter'), 6); add('silver', at('bounty'), bounty);
       add('premium', at('ammo'), 1);
       if (ev.join() === 'ammo,mobil,bounty,glitter') { add('gold', 1, 8); add('gold', 3, 8); } // the usual month
       else { // other start weeks: Gold for each Premium pass in its own week or the ones before, then the rest of the month's Gold
