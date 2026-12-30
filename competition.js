@@ -16,8 +16,12 @@
   const full = n => n == null ? '—' : Number(n).toLocaleString('en-US');
   const dt = s => { const d = new Date(s + 'T12:00:00Z'); return `${DOW[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
   const ago = s => { if (!s) return 'never'; const m = Math.round((Date.now() - Date.parse(s)) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+  const LOOKALIKE = { 'α': 'a', 'β': 'b', 'γ': 'y', 'δ': 'd', 'ε': 'e', 'ɛ': 'e', 'ζ': 'z', 'η': 'n', 'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm', 'ν': 'v',
+    'ο': 'o', 'π': 'n', 'ρ': 'p', 'σ': 'o', 'ς': 'c', 'τ': 't', 'υ': 'u', 'φ': 'o', 'χ': 'x', 'ω': 'w', 'ð': 'd', 'ŋ': 'n', 'ø': 'o', 'æ': 'ae', 'ß': 'ss',
+    'а': 'a', 'в': 'b', 'е': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'ш': 'w', 'і': 'i', 'ı': 'i' };
+  // same as normName in the contest-sync function: must give the same result
   const norm = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '');
+    .replace(/[^\p{L}\p{N}]/gu, '').replace(/./gu, c => LOOKALIKE[c] ?? c);
   const todayISO = () => new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
   const vsDays = r => { const out = []; for (let d = new Date(r.start_date + 'T12:00:00Z'); d <= new Date(r.end_date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay()) out.push(d.toISOString().slice(0, 10)); return out; };
   const ruleFor = day => {

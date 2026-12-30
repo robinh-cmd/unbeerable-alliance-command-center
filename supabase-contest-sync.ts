@@ -143,9 +143,14 @@ function coverage(rows, min, cap, nPlayers) {
   return { complete: gaps.length === 0, gaps };
 }
 
+// Game names mix in Greek/Cyrillic letters that look Latin (Μαηυ = Manu, Pøsεįðøŋ = Poseidon):
+// fold them to the Latin letter they look like before comparing.
+const LOOKALIKE = { 'α': 'a', 'β': 'b', 'γ': 'y', 'δ': 'd', 'ε': 'e', 'ɛ': 'e', 'ζ': 'z', 'η': 'n', 'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm', 'ν': 'v',
+  'ο': 'o', 'π': 'n', 'ρ': 'p', 'σ': 'o', 'ς': 'c', 'τ': 't', 'υ': 'u', 'φ': 'o', 'χ': 'x', 'ω': 'w', 'ð': 'd', 'ŋ': 'n', 'ø': 'o', 'æ': 'ae', 'ß': 'ss',
+  'а': 'a', 'в': 'b', 'е': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'ш': 'w', 'і': 'i', 'ı': 'i' };
 function normName(s) {
   return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '');
+    .replace(/[^\p{L}\p{N}]/gu, '').replace(/./gu, c => LOOKALIKE[c] ?? c);
 }
 
 function similarity(a, b) {
@@ -167,13 +172,14 @@ function matchPlayer(rawName, players, aliases) {
   if (!n) return null;
   const alias = aliases.find(a => a.alias_norm === n);
   if (alias) return alias.player_id;
-  let best = null, bestScore = 0, second = 0;
-  for (const p of players) {
-    const s = similarity(n, normName(p.name));
-    if (s > bestScore) { second = bestScore; bestScore = s; best = p.id; }
-    else if (s > second) second = s;
-  }
-  if (bestScore >= 0.72 && bestScore - second >= 0.08) return best;
+  // compare with every name and every known other spelling; best player must stand out
+  const best = new Map();
+  const consider = (id, s) => { if (s > (best.get(id) || 0)) best.set(id, s); };
+  for (const p of players) consider(p.id, similarity(n, normName(p.name)));
+  for (const a of aliases) consider(a.player_id, similarity(n, a.alias_norm));
+  const ranked = [...best.entries()].sort((x, y) => y[1] - x[1]);
+  const [top, next] = ranked;
+  if (top && top[1] >= 0.72 && top[1] - (next ? next[1] : 0) >= 0.08) return top[0];
   return null;
 }
 
