@@ -1,5 +1,6 @@
 -- Email templates that R4s edit on the Settings page, for the website and for Discord
 -- (If you run this again, run supabase-schedule-days.sql afterwards: it adds the edited days to the backups.)
+-- (If you run this again, run supabase-daily-choices.sql afterwards.)
 -- Run once in Supabase: SQL Editor > New query > paste everything > Run.  Safe to run again.
 --
 -- No saved row = the original text is used. The original texts are in app.js (TEMPLATE_ORIGINALS)

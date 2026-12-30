@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0c12"><meta name="app-version" content="2026-12-30.8"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a0c12"><meta name="app-version" content="2026-12-30.9"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body>
@@ -67,11 +67,10 @@
 <p class="muted small rotation-note" id="rotationRange"></p>
 </article>
 <article class="panel"><div class="panel-head"><div><span class="eyebrow">REMINDERS</span><h3>Reminders</h3></div><span class="pill" id="reminderDay">Today</span></div>
-<div class="reminder-list">
-<div class="reminder-card" id="desertReminder"><div><strong>Desert Storm</strong><span>Monday – Wednesday</span></div><p>Reminder to sign up to Desert Storm</p></div>
-<div class="reminder-card" id="canyonReminder"><div><strong>Canyon Storm</strong><span>Saturday – Tuesday</span></div><p>Reminder to sign up to Canyon Storm</p></div>
-</div>
-<div class="vs-addon"><button class="secondary vs-addon-toggle" id="vsStrategyToggle">VS Strategy <span>Automatic from prediction</span></button><div id="vsStrategyOptions" class="vs-strategy-options" hidden><p class="muted">Automatically follows the current 8EER power prediction.</p><div class="member-actions"><button class="secondary vs-choice" data-vs-strategy="push" disabled>Push in VS</button><button class="secondary vs-choice" data-vs-strategy="save" disabled>Save in VS</button></div><div id="vsStrategyStatus" class="vs-strategy-status">Waiting for matchup power data.</div></div></div>
+<p class="muted">Click a reminder to turn it on or off for today. What is on goes into today’s alliance message.</p>
+<div class="reminder-list" id="reminderList"></div>
+<div class="vs-addon"><strong>VS strategy this week</strong><div class="member-actions" id="vsChoices"></div><div id="vsStrategyStatus" class="vs-strategy-status">Waiting for matchup power data.</div></div>
+<div id="reminderMsg" class="tpl-check" role="status"></div>
 </article>
 <article class="panel"><div class="panel-head"><div><span class="eyebrow">SECRET TASKS</span><h3>Shiny Secret Tasks</h3></div><span class="pill">July–December 2026</span></div>
 <p class="muted">Shiny Tasks 6-Month Rotation Schedule · July–December 2026 · Servers 677–804. Each date is shown in its assigned Group A, B, or C rotation color.</p>

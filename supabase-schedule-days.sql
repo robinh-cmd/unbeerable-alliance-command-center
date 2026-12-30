@@ -1,4 +1,5 @@
 -- Today's Schedule: R4s add, change and remove events per day; Discord follows
+-- (If you run this again, run supabase-daily-choices.sql afterwards.)
 -- Run once in Supabase: SQL Editor > New query > paste everything > Run.  Safe to run again.
 --
 -- One row = a day an R4 has edited, with its complete list of events. No row = the automatic rules
