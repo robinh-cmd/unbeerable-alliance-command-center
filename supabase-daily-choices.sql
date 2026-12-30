@@ -1,7 +1,7 @@
 -- Today's Schedule: R4s turn reminders on or off for a day and choose the VS strategy of a week
 -- Run once in Supabase: SQL Editor > New query > paste everything > Run.  Safe to run again.
 --
--- choices: ds, canyon, wanted, rampage = true / false for that day; vs = push / save / none, stored on
+-- choices: ds, canyon, wanted, rampage = true / false for that day; vs = push / save, stored on
 -- the Monday of the week. A choice that is not there follows the automatic rules (app.js REMINDERS).
 -- Nothing is posted by this script. If a daily text without choices would change, everything is cancelled.
 
@@ -37,7 +37,7 @@ begin
     delete from public.daily_choices where day = p_day and choices = '{}'::jsonb;
     return;
   end if;
-  if (p_key = 'vs' and p_value not in ('"push"'::jsonb, '"save"'::jsonb, '"none"'::jsonb))
+  if (p_key = 'vs' and p_value not in ('"push"'::jsonb, '"save"'::jsonb))
      or (p_key <> 'vs' and jsonb_typeof(p_value) <> 'boolean') then raise exception 'Unknown choice.'; end if;
   insert into public.daily_choices as t (day, choices, updated_by) values (p_day, jsonb_build_object(p_key, p_value), auth.uid())
     on conflict (day) do update set choices = t.choices || excluded.choices, updated_at = now(), updated_by = excluded.updated_by;

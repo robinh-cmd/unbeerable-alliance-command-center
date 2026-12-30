@@ -364,8 +364,8 @@ let dailyChoices={},choiceBusy=false;
 function weekKey(d){const m=new Date(d);m.setDate(m.getDate()-(m.getDay()||7)+1);return dayKey(m)}
 function reminderChoice(k,d){const v=dailyChoices[dayKey(d)]?.[k];return typeof v==='boolean'?v:null}
 function reminderOn(k,d){return reminderChoice(k,d)??REMINDERS[k].auto(d)}
-function vsChoice(d){return dailyChoices[weekKey(d)]?.vs||''}
-function vsStrategy(d){const c=vsChoice(d);return c==='none'?'':c||automaticVsStrategy().strategy}
+function vsChoice(d){const v=dailyChoices[weekKey(d)]?.vs;return v==='push'||v==='save'?v:''}
+function vsStrategy(d){return vsChoice(d)||automaticVsStrategy().strategy}
 async function loadDailyChoices(){if(!cloudReady||!isEditor||choiceBusy)return;try{const rows=await api('/rest/v1/daily_choices?select=day,choices&day=gte.'+weekKey(allianceNow()))||[];if(choiceBusy)return;const next=Object.fromEntries(rows.map(r=>[r.day,r.choices]));if(JSON.stringify(next)!==JSON.stringify(dailyChoices)){dailyChoices=next;renderReminders()}}catch(e){console.warn('Reminders failed to load',e)}}
 async function saveDailyChoice(day,key,value){
  const status=document.getElementById('reminderMsg');if(choiceBusy)return;choiceBusy=true;renderReminders();let text='',ok=false;
@@ -380,9 +380,9 @@ function renderReminders(){
  if(label)label.textContent=['Sunday',...DAYS][d.getDay()];
  const put=(el,html)=>{if(el.innerHTML!==html){el.innerHTML=html}};
  put(list,Object.entries(REMINDERS).map(([k,r])=>{const on=reminderOn(k,d),own=reminderChoice(k,d)!==null&&reminderChoice(k,d)!==r.auto(d);return '<button type="button" class="reminder-card'+(on?' active':'')+'" data-reminder="'+k+'" aria-pressed="'+on+'"'+(choiceBusy?' aria-disabled="true"':'')+'><div><strong>'+r.title+'</strong><em>'+(on?'On today':'Off today')+'</em></div><p>'+r.line+'</p><span>'+(own?'Changed by an R4 for today':k==='canyon'&&CANYON_STORM_PAUSED?r.pausedInfo:r.info)+'</span></button>'}).join(''));
- const choice=vsChoice(d),auto=automaticVsStrategy(),now=vsStrategy(d),name={push:'Push in VS',save:'Save in VS','':'No strategy'};
- put(vs,[['','Automatic'],['push','Push in VS'],['save','Save in VS'],['none','No strategy']].map(([v,t])=>'<button type="button" class="secondary vs-choice'+(choice===v?' active':'')+'" data-vs="'+v+'" aria-pressed="'+(choice===v)+'">'+t+'</button>').join(''));
- document.getElementById('vsStrategyStatus').textContent=choice?'Chosen by an R4 for this week: '+name[now]+'. The prediction says: '+(auto.strategy?name[auto.strategy]:'nothing yet')+'.':(auto.strategy?'Automatic: '+name[auto.strategy]+' · ':'')+auto.reason;
+ const choice=vsChoice(d),auto=automaticVsStrategy(),now=vsStrategy(d),name={push:'Push in VS',save:'Save in VS'};
+ put(vs,[['','Automatic'],['push','Push in VS'],['save','Save in VS']].map(([v,t])=>'<button type="button" class="secondary vs-choice'+(choice===v?' active':'')+'" data-vs="'+v+'" aria-pressed="'+(choice===v)+'">'+t+'</button>').join(''));
+ document.getElementById('vsStrategyStatus').textContent=choice?'Chosen by an R4 for this week: '+name[now]+'. The prediction says: '+(auto.strategy?name[auto.strategy]:'nothing yet')+'.':auto.strategy?'Automatic: '+name[auto.strategy]+' · '+auto.reason:'No strategy is set yet. Choose Push or Save. '+auto.reason;document.getElementById('vsStrategyStatus').classList.toggle('vs-missing',!now);
  if(focus){const x=focus.reminder?list.querySelector('[data-reminder="'+focus.reminder+'"]'):focus.vs!==undefined?vs.querySelector('[data-vs="'+focus.vs+'"]'):null;if(x&&x!==document.activeElement)x.focus()}
 }
 document.getElementById('reminderList').onclick=e=>{const b=e.target.closest('[data-reminder]');if(!b||choiceBusy)return;const k=b.dataset.reminder,d=allianceNow(),next=!reminderOn(k,d);saveDailyChoice(dayKey(d),k,next===REMINDERS[k].auto(d)?null:next)};
