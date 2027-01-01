@@ -91,21 +91,41 @@
   const few=allCards?show:show.slice(0,20);$('memberCardsInfo').textContent=few.length<show.length?few.length+' of '+show.length+' shown':show.length+' shown';$('memberAll').hidden=show.length<=20;$('memberAll').textContent=allCards?'Show 20':'Show all '+show.length+' members';put('memberCards',few.map(m=>card(m,56,true)).join('')||'<p>No member matches.</p>');
  }
  function drawRanking(){
-  const val=m=>by==='thp'?parseTHP(m.power):Number(m.kills)||0,all=activeMembers().filter(m=>val(m)>0).sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name)),unit=by==='thp'?'THP':'kills',rest=all.slice(3,showAll?undefined:10),top=rest.length?val(rest[0]):1;
-  pills('rankingTabs',[['thp','THP'],['kills','Kills']],by);
-  put('podium',all.slice(0,3).map((m,i)=>'<'+(isEditor?'button type="button" data-progress="'+esc(memberKey(m))+'"':'div')+' style="--c:'+['#f0b445','#c9d5e8','#d9925f'][i]+'"><em>'+['1st','2nd','3rd'][i]+'</em>'+face(m,96)+'<strong>'+esc(m.name)+'</strong><b>'+compactTHP(val(m))+'</b><small>'+unit+'</small></'+(isEditor?'button':'div')+'>').join('')||'<div class="train-empty">Nothing to rank yet. It fills in after the next sync.</div>');
-  put('rankList',rest.map((m,i)=>'<li><span>'+(i+4)+'</span>'+face(m,46)+'<div>'+(isEditor?'<button type="button" class="member-link" data-progress="'+esc(memberKey(m))+'">'+esc(m.name)+'</button>':'<strong class="rank-name">'+esc(m.name)+'</strong>')+'<small>'+esc(m.game_rank||'')+'</small></div><i style="--w:'+(val(m)/top*100).toFixed(1)+'%"></i><b>'+compactTHP(val(m))+'</b></li>').join(''));
+  // donations and VS: every active member is listed, also with 0
+  const S=window.memberScores,sc=isScore(),has=m=>!sc||S.value(scoreData,m.id,by,scoreDay)!=null,val=m=>sc?S.value(scoreData,m.id,by,scoreDay)||0:by==='thp'?parseTHP(m.power):Number(m.kills)||0,fmt=sc?S.FMT[by]:compactTHP,all=activeMembers().filter(m=>sc?has(m):val(m)>0).sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name)),unit=sc?S.UNIT[by]:by==='thp'?'THP':'kills',rest=all.slice(3,showAll?undefined:10),top=rest.length&&val(rest[0])||1,place=m=>all.filter(x=>val(x)>val(m)).length+1;
+  pills('rankingTabs',[['thp','THP'],['kills','Kills'],['don','Donations'],['vs','VS']],by);
+  $('ranking').classList.toggle('scores',sc);drawScoreBar();
+  put('podium',all.slice(0,3).map((m,i)=>'<button type="button" data-progress="'+esc(memberKey(m))+'" style="--c:'+['#f0b445','#c9d5e8','#d9925f'][i]+'"><em>'+['1st','2nd','3rd'][i]+'</em>'+face(m,96)+'<strong>'+esc(m.name)+'</strong><b>'+fmt(val(m))+'</b><small>'+unit+'</small></button>').join('')||'<div class="train-empty">'+(sc&&!scoreData?(scoreError||'Loading…'):'Nothing to rank yet. It fills in after the next sync.')+'</div>');
+  put('rankList',rest.map((m,i)=>'<li><span>'+(sc?place(m):i+4)+'</span>'+face(m,46)+'<div>'+'<button type="button" class="member-link" data-progress="'+esc(memberKey(m))+'">'+esc(m.name)+'</button>'+'<small>'+esc(m.game_rank||'')+'</small></div><i style="--w:'+(val(m)/top*100).toFixed(1)+'%"></i><b>'+fmt(val(m))+'</b></li>').join(''));
   $('rankAll').hidden=all.length<=10;$('rankAll').textContent=showAll?'Show top 10':'Show all '+all.length+' members';
  }
+ // donations and VS: pick a week, and the whole week or one day
+ let scoreData=null,scoreWeek='',scoreDay='',scoreError='',scoreNo=0;const isScore=()=>by==='don'||by==='vs';
+ function drawScoreBar(){
+  const on=isScore();$('scoreBar').hidden=!on;if(!on)return;
+  const S=window.memberScores,d=scoreData;$('scoreBar').classList.toggle('none',!d?.week);if(!d?.week)return;
+  put('scoreWeek',S.weeks().map(w=>'<option value="'+w+'">'+esc(S.weekText(w))+'</option>').join(''));$('scoreWeek').value=d.week;
+  const days=S.days(d,by);if(scoreDay&&!days.some(x=>x.d===scoreDay&&x.has))scoreDay='';
+  put('scoreDays',[{d:'',name:'Whole week',has:true},...days].map(x=>'<button type="button" data-pick="'+x.d+'" aria-pressed="'+(x.d===scoreDay)+'"'+(x.has?'':' disabled title="Not measured"')+'>'+x.name+'</button>').join(''));
+  const day=days.find(x=>x.d===scoreDay);$('strongTitle').textContent=by==='don'?'Most donated':'Most VS points';
+  $('strongHint').textContent=(day?day.long+(day.d===S.gameDay()?', so far':''):'Whole week'+(d.week===S.weeks()[0]?', so far':''))+(d.updated?' · updated '+new Date(d.updated).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'}):'');
+ }
+ async function loadScores(){
+  if(!isScore()||!cloudReady)return;const no=++scoreNo;
+  try{const d=await window.memberScores.load(scoreWeek);if(no!==scoreNo)return;scoreData=d;scoreError=''}catch(e){if(no!==scoreNo)return;console.warn('Scores failed',e);scoreError='Donations and VS could not be loaded. Try again in a moment.'}
+  drawRanking();
+ }
+ $('scoreWeek').onchange=e=>{scoreWeek=e.target.value;scoreDay='';scoreData=null;drawRanking();loadScores()};
+ $('scoreDays').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){scoreDay=b.dataset.pick;drawRanking();$('scoreDays').querySelector('[aria-pressed=true]').focus()}};
  function drawPeople(){drawMembers();drawRanking();window.redrawProgress?.()}
  window.progressFace=id=>{const m=members.find(x=>x.id===id);return m?face(m,34):''};
- window.renderMemberLook=function(rows){list=rows;drawPeople();loadFaces()};
+ window.renderMemberLook=function(rows){list=rows;drawPeople();loadFaces();loadScores()};
  $('memberRanks').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){rank=b.dataset.pick;drawMembers();$('memberRanks').querySelector('[aria-pressed=true]').focus()}};
  $('memberAll').onclick=()=>{allCards=!allCards;drawMembers();if(!allCards)$('memberRanks').scrollIntoView({block:'center'})};
- $('rankingTabs').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){by=b.dataset.pick;drawRanking();followGrowth();$('rankingTabs').querySelector('[aria-pressed=true]').focus()}};
+ $('rankingTabs').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){by=b.dataset.pick;drawRanking();followGrowth();loadScores();$('rankingTabs').querySelector('[aria-pressed=true]').focus()}};
  // the growth list is one box: under the ranking it is open and follows THP/Kills, on the dashboard it is closed as before
  const growth=$('topProgressPanel'),home=document.createComment('growth list');growth.before(home);
- function followGrowth(){const what=by==='thp'?'THP':'kills';$('growthHint').textContent='Who gained the most '+what;$('strongHint').textContent='Who has the most '+what;const b=growth.querySelector('[data-progress-metric="'+by+'"]');if(!b.classList.contains('active'))b.click()}
+ function followGrowth(){if(isScore())return;$('strongTitle').textContent='Strongest right now';const what=by==='thp'?'THP':'kills';$('growthHint').textContent='Who gained the most '+what;$('strongHint').textContent='Who has the most '+what;const b=growth.querySelector('[data-progress-metric="'+by+'"]');if(!b.classList.contains('active'))b.click()}
  const page=showPage;showPage=function(id){const r=page.apply(this,arguments);if($('ranking').classList.contains('active')){$('growthSlot').append(growth);if(growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click();followGrowth()}else if(growth.parentElement!==home.parentElement){home.after(growth);if(!growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click()}return r};
  {const go=showPage;showPage=function(){const r=go.apply(this,arguments);markTab();return r};markTab()}
  navItems.forEach(n=>n.onclick=()=>showPage(n.dataset.page));if($('ranking').classList.contains('active'))showPage('ranking');

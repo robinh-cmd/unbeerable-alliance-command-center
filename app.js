@@ -767,7 +767,7 @@ function setDsMailMode(on){
   const line=xy.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ');
   const many=pts.length>6;
   return '<svg class="progress-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+M.label+' from '+dayText(pts[0].day)+' to '+dayText(pts[pts.length-1].day)+'" style="color:'+M.color+'"><polygon points="'+L+','+(H-B)+' '+line+' '+(W-R)+','+(H-B)+'" fill="currentColor" opacity=".1"/><polyline points="'+line+'" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
-   +xy.map((p,i)=>{const edge=i===0||i===pts.length-1,anchor=i===0?'start':i===pts.length-1?'end':'middle',show=edge||!many;return '<g><circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4.5" fill="currentColor"/><circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="14" fill="transparent"><title>'+esc(dayText(pts[i].day)+': '+M.fmt(pts[i].v))+'</title></circle>'+(show?'<text x="'+p[0].toFixed(1)+'" y="'+(p[1]-12).toFixed(1)+'" text-anchor="'+anchor+'" class="progress-value">'+esc(compactTHP(pts[i].v))+'</text><text x="'+p[0].toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+anchor+'" class="progress-day">'+esc(dayText(pts[i].day))+'</text>':'')+'</g>'}).join('')+'</svg>';
+   +xy.map((p,i)=>{const edge=i===0||i===pts.length-1,anchor=i===0?'start':i===pts.length-1?'end':'middle',show=edge||!many&&p[0]-xy[0][0]>62&&xy[xy.length-1][0]-p[0]>62&&(i<2||p[0]-xy[i-1][0]>62);return '<g><circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4.5" fill="currentColor"/><circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="14" fill="transparent"><title>'+esc(dayText(pts[i].day)+': '+M.fmt(pts[i].v))+'</title></circle>'+(show?'<text x="'+p[0].toFixed(1)+'" y="'+(p[1]-12).toFixed(1)+'" text-anchor="'+anchor+'" class="progress-value">'+esc(compactTHP(pts[i].v))+'</text><text x="'+p[0].toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+anchor+'" class="progress-day">'+esc(dayText(pts[i].day))+'</text>':'')+'</g>'}).join('')+'</svg>';
  }
  function section(k,m,history){
   const M=METRICS[k],now=M.cur(m),pts=history.filter(h=>Number(h[k])>0).map(h=>({day:h.day,v:Number(h[k])}));
@@ -788,9 +788,9 @@ function setDsMailMode(on){
   box.hidden=false;document.getElementById('progressClose').focus();
   try{
    if(!cloudReady||!m.id)throw Error('Not connected');
-   const h=await api('/rest/v1/member_progress_history?select=day,thp,kills&member_id=eq.'+encodeURIComponent(m.id)+'&order=day.desc&limit=400')||[];
+   const [h,extra]=await Promise.all([api('/rest/v1/member_progress_history?select=day,thp,kills&member_id=eq.'+encodeURIComponent(m.id)+'&order=day.desc&limit=400').then(r=>r||[]),window.memberScores?.forMember(m)]);
    if(token!==openToken)return;
-   h.reverse();body.innerHTML=section('thp',m,h)+section('kills',m,h);
+   h.reverse();body.innerHTML=(extra?.tiles||'')+section('thp',m,h)+section('kills',m,h)+(extra?.more||'');
   }catch(e){console.warn('Member progress failed',e);if(token===openToken)body.innerHTML='<div class="train-empty">Progress is temporarily unavailable. Try again in a moment.</div>'}
  }
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-progress]');if(b)openProgress(b.dataset.progress)});
@@ -810,7 +810,7 @@ function setDsMailMode(on){
   if(!all.length){period.textContent='—';allBtn.hidden=true;list.innerHTML='<div class="train-empty">No '+METRICS[metric].label+' progress in this period yet. It fills in after the next sync.</div>';return}
   const starts=all.map(r=>r.start_day).sort(),ends=all.map(r=>r.end_day).sort(),shown=showAll?full:all.slice(0,5),best=Math.max(1,all[0].gain),total=all.reduce((n,r)=>n+r.gain,0);
   period.textContent=dayText(starts[0])+' → '+dayText(ends[ends.length-1]);
-  const row=(r,i)=>{const nm=isEditor?'<button type="button" class="member-link" data-progress="id:'+esc(r.member_id)+'">'+esc(r.name)+'</button>':'<strong>'+esc(r.name)+'</strong>';
+  const row=(r,i)=>{const nm='<button type="button" class="member-link" data-progress="id:'+esc(r.member_id)+'">'+esc(r.name)+'</button>';
    if(r.gain===null)return '<li class="no-gain"><span class="top-progress-rank">–</span><span class="top-progress-name">'+(window.progressFace?.(r.member_id)||'')+nm+'</span><small>'+(r.to>0?esc(compactTHP(r.to))+' · no earlier measurement':'Not measured yet')+'</small><div class="top-progress-bar"></div><b class="flat">—</b></li>';
    return '<li><span class="top-progress-rank">'+(i+1)+'</span><span class="top-progress-name">'+(window.progressFace?.(r.member_id)||'')+nm+'</span><small>'+esc(compactTHP(r.from))+' → '+esc(compactTHP(r.to))+(r.gain?' · '+pct(r.from,r.to):'')+(r.start_day!==starts[0]?' · since '+esc(dayText(r.start_day)):'')+'</small><div class="top-progress-bar"><i style="width:'+(r.gain>0?Math.max(1,r.gain/best*100):0).toFixed(1)+'%"></i></div><b class="'+growthClass(r.gain)+'">'+(r.gain?signed(metric,r.gain):'0')+'</b></li>'};
   const asked=Number(daysEl.value),gapDays=Math.round((Date.now()-new Date(starts[0]+'T12:00:00'))/864e5);
