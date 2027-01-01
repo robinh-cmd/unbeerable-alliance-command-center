@@ -7,7 +7,7 @@
   if (!root) return;
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const S = { rounds: [], round: null, standings: [], days: [], unmatched: [], messages: [], sync: null, filter: '', open: null, scores: {}, busy: false, error: '', allWeeks: false, allOut: false, rules: false };
+  const S = { rounds: [], round: null, standings: [], days: [], unmatched: [], ignored: [], ignoredOk: false, messages: [], sync: null, filter: '', open: null, scores: {}, busy: false, error: '', allWeeks: false, allOut: false, rules: false };
   const h = s => (typeof esc === 'function' ? esc(s) : String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`));
   const editor = () => typeof isEditor !== 'undefined' && isEditor;
   const get = p => api('/rest/v1/' + p);
@@ -22,6 +22,7 @@
   // same as normName in the contest-sync function: must give the same result
   const norm = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '').replace(/./gu, c => LOOKALIKE[c] ?? c);
+  const ignoreKey = s => norm(s) || String(s || '').trim();
   const todayISO = () => new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
   const vsDays = r => { const out = []; for (let d = new Date(r.start_date + 'T12:00:00Z'); d <= new Date(r.end_date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay()) out.push(d.toISOString().slice(0, 10)); return out; };
   const ruleFor = day => {
@@ -55,6 +56,9 @@
           get('contest_sync?select=*').then(x => x[0] || null),
         ]);
         S.messages = editor() ? await get('contest_messages?select=id,posted_at,content,day,status,error,images,rows&order=posted_at.desc&limit=15') : [];
+        // new players who are not in this round (only R4s see these)
+        S.ignored = []; S.ignoredOk = false;
+        if (editor()) try { S.ignored = await get(`contest_ignored?round_id=eq.${id}&select=name_norm,raw_name&order=created_at`); S.ignoredOk = true; } catch (e) { console.warn('Ignored names failed to load', e); }
       }
       S.error = '';
     } catch (e) { S.error = e.message || String(e); }
@@ -135,10 +139,12 @@ ${open ? detail(p) : ''}`;
       return `<div class="cmp-week${cur ? ' current' : ''}"><div class="cmp-week-label"><b>Week ${i + 1}</b><span>${dt(w.mon).slice(4)} – ${dt(sat).slice(4)}</span></div>
 <div class="cmp-week-days">${slots.map(s => w.days.includes(s) ? dayBox(s) : `<div class="cmp-day off"><b>${dt(s)}</b><span>${s < r.start_date ? 'Not counted' : ''}</span></div>`).join('')}</div></div>`;
     }).join('');
-    const unmatched = editor() && S.unmatched.length ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">TO FIX</span><h3>Names the reader could not match</h3></div></div>
-<p class="muted small">Pick who it is. The spelling is remembered for the rest of the round.</p>
-${S.unmatched.map(u => `<div class="cmp-unmatched"><span>${dt(u.day)} · #${u.rank} · <b>${h(u.raw_name || '(no name)')}</b> · ${full(u.points)}</span>
-<select data-link="${u.day}|${u.rank}" data-raw="${h(u.raw_name || '')}"><option value="">Who is it?</option>${[...list].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.player_id}">${h(p.name)}</option>`).join('')}</select></div>`).join('')}</article>` : '';
+    const ignoredNames = new Set(S.ignored.map(x => x.name_norm)), toFix = S.unmatched.filter(u => !ignoredNames.has(ignoreKey(u.raw_name)));
+    const unmatched = editor() && (toFix.length || S.ignored.length) ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">${toFix.length ? 'TO FIX' : 'NEW PLAYERS'}</span><h3>${toFix.length ? 'Names the reader could not match' : 'Not in this round'}</h3></div></div>
+${toFix.length ? `<p class="muted small">Pick who it is, or “New player” if they joined after the round started. Your choice is remembered for the rest of the round.</p>` : ''}
+${toFix.map(u => `<div class="cmp-unmatched"><span>${dt(u.day)} · #${u.rank} · <b>${h(u.raw_name || '(no name)')}</b> · ${full(u.points)}</span>
+<select data-link="${u.day}|${u.rank}" data-raw="${h(u.raw_name || '')}" aria-label="Who is ${h(u.raw_name || 'this')}?"><option value="">Who is it?</option>${S.ignoredOk && ignoreKey(u.raw_name) ? '<option value="new">New player, not in this round</option>' : ''}${[...list].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.player_id}">${h(p.name)}</option>`).join('')}</select></div>`).join('')}
+${S.ignored.length ? `<div class="cmp-ignored">${toFix.length ? '<b>Not in this round</b>' : ''}<p class="muted small">New players. They don’t count in this round, and only R4s see this.</p>${S.ignored.map(x => `<span>${h(x.raw_name)}<button type="button" class="mini-btn" data-unignore="${h(x.name_norm)}" aria-label="Undo ${h(x.raw_name)}">Undo</button></span>`).join('')}</div>` : ''}</article>` : '';
     const tools = editor() ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">EDITORS</span><h3>Discord reader</h3></div><button type="button" class="secondary" id="cmpSyncNow">Read Discord now</button></div>
 <p class="muted small">Reads #reezor-contest every 5 minutes. Last run: ${ago(S.sync?.last_run)} · last success: ${ago(S.sync?.last_ok)}${S.sync?.last_error ? ` · <span class="bad">error: ${h(S.sync.last_error)}</span>` : ''}</p>
 <p class="muted small">Write the day and eco/push with the screenshots, e.g. <code>Tuesday 29th eco 10m max</code>, <code>Monday 28th push</code> or <code>push 15M thu</code>. A day without eco or push counts as push.</p>
@@ -170,7 +176,7 @@ ${tools}</div>`;
   }
 
   function newRoundForm() {
-    return `<div class="cmp-dayform"><label>New round<input id="cmpRoundName" placeholder="Round 3" maxlength="40"></label><label>First day<input id="cmpRoundStart" type="date"></label><label>Last day<input id="cmpRoundEnd" type="date"></label><button type="button" class="secondary" id="cmpNewRound">Start round</button></div><p class="muted small">Everyone on the first day's screenshots takes part.</p>`;
+    return `<div class="cmp-dayform"><label>New round<input id="cmpRoundName" placeholder="Round 3" maxlength="40"></label><label>First day<input id="cmpRoundStart" type="date"></label><label>Last day<input id="cmpRoundEnd" type="date"></label><button type="button" class="secondary" id="cmpNewRound">Start round</button></div><p class="muted small">Everyone on the first day’s screenshots takes part, so post the full list that day.</p>`;
   }
 
   async function act(fn) {
@@ -187,7 +193,8 @@ ${tools}</div>`;
     const t = e.target;
     if (t.id === 'cmpRound') { S.round = S.rounds.find(r => r.id === +t.value); S.open = null; S.scores = {}; load(); }
     if (t.dataset.link && t.value) {
-      const [day, rank] = t.dataset.link.split('|');
+      const [day, rank] = t.dataset.link.split('|'), raw = t.dataset.raw;
+      if (t.value === 'new') { act(() => api('/rest/v1/contest_ignored', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ round_id: S.round.id, name_norm: ignoreKey(raw), raw_name: raw }) })); return; }
       act(() => rpc('contest_link_name', { p_round: S.round.id, p_day: day, p_rank: +rank, p_player: +t.value, p_alias: norm(t.dataset.raw) }));
     }
   });
@@ -199,6 +206,7 @@ ${tools}</div>`;
     if (b.id === 'cmpWeeks') { S.allWeeks = !S.allWeeks; render(); root.querySelector('#cmpWeeks').focus(); return; }
     if (b.id === 'cmpOut') { S.allOut = !S.allOut; render(); root.querySelector('#cmpOut').focus({ preventScroll: S.allOut }); return; }
     if (b.id === 'cmpSyncNow') { b.disabled = true; b.textContent = 'Reading…'; act(async () => { await rpc('contest_sync_now', {}); await new Promise(r => setTimeout(r, 15000)); }); }
+    if (b.dataset.unignore) { b.disabled = true; act(() => api(`/rest/v1/contest_ignored?round_id=eq.${rid}&name_norm=eq.${encodeURIComponent(b.dataset.unignore)}`, { method: 'DELETE' })); }
     if (b.dataset.saveScore) {
       const day = b.dataset.saveScore, pid = S.open, v = root.querySelector(`[data-score="${day}"]`).value.replace(/[^0-9]/g, '');
       act(async () => {
@@ -237,7 +245,7 @@ ${tools}</div>`;
   let timer = 0;
   const watch = () => {
     const active = root.classList.contains('active');
-    if (active && !timer) { load(); timer = setInterval(() => { if (!document.hidden && !root.querySelector('.cmp-detail input:focus, .cmp-tools input:focus')) load(); }, 60e3); }
+    if (active && !timer) { load(); timer = setInterval(() => { if (!document.hidden && !root.querySelector('.cmp-detail input:focus, .cmp-tools :is(input,select):focus')) load(); }, 60e3); }
     if (!active && timer) { clearInterval(timer); timer = 0; }
   };
   new MutationObserver(watch).observe(root, { attributes: true, attributeFilter: ['class'] });
