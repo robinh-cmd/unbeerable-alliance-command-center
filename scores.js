@@ -37,8 +37,20 @@
    +(n==null?'<div class="train-empty">Nothing measured this week.</div>':bars(data,m,what))
    +(older.length?'<ul class="past-weeks">'+older.map(p=>'<li><span>'+short(p.week)+' – '+short(addDays(p.week,6))+'</span><b>'+FMT[what](p.n)+'</b><em>#'+p.place+' of '+p.of+'</em></li>').join('')+'</ul>':'')+'</section>';
  }
+ // the squads seen in alliance rallies, strongest first (R4s only)
+ const TYPES={tank:'Tank',air:'Air',missile:'Missile',mixed:'Mixed'};
+ async function squads(m){
+  if(!isEditor||!cloudReady||!m.id)return'';
+  const wrap=b=>'<section class="progress-section"><div class="progress-head"><div><span class="eyebrow">SQUADS · R4 ONLY</span></div></div>'+b+'</section>';
+  try{
+   const rows=await api('/rest/v1/rpc/member_squads',{method:'POST',body:JSON.stringify({p_member:m.id})});
+   if(!rows?.length)return wrap('<div class="train-empty">No squad seen yet. They fill in when this member starts or joins a rally by hand.</div>');
+   return wrap('<ol class="squad-list">'+rows.map((r,i)=>'<li><b class="squad-rank">'+(i+1)+'</b><div><strong>'+(Number(r.power)/1e6).toFixed(1)+'M</strong><small>Squad '+Number(r.no)+' · seen '+short(new Date(r.at).toLocaleDateString('sv-SE'))+'</small></div>'+(r.gorilla?'<span class="squad-t1">🦍 T1</span>':'')+'<span class="squad-type '+(TYPES[r.type]?r.type:'mixed')+'">'+(TYPES[r.type]||'Mixed')+'</span></li>').join('')+'</ol>');
+  }catch(e){console.warn('Squads failed',e);return wrap('<div class="train-empty">Squads could not be loaded. Try again in a moment.</div>')}
+ }
+ async function forMember(m){const [d,q]=await Promise.all([places(m),squads(m)]);return{tiles:d.tiles+q,more:d.more}}
  // the four places on top of the pop-up, and the two extra sections below THP and kills
- async function forMember(m){
+ async function places(m){
   const act=activeMembers(),thp=act.map(x=>parseTHP(x.power)||null),kills=act.map(x=>Number(x.kills)||null),on=m.active!==false,t=parseTHP(m.power)||null,k=Number(m.kills)||null,count=a=>a.filter(x=>x!=null).length;
   const top=tile('THP',t?compactTHP(t):'—',on&&place(thp,t),count(thp))+tile('Kills',k?compactTHP(k):'—',on&&place(kills,k),count(kills));
   try{
