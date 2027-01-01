@@ -1,4 +1,4 @@
-// Versus tabs, Discord Posts page, last week on the dashboard, and pictures to share. Loaded last.
+// Versus tabs, Discord posts in Settings, last week on the dashboard, and pictures to share. Loaded last.
 (function setupExtras(){
  const $=id=>document.getElementById(id);
 
@@ -13,7 +13,7 @@
  // a start number in the closed menu must not be a surprise when the week is made
  const start=$('trainStartNumber'),label=()=>{$('trainMoreLabel').textContent=start.value?'More · starts at #'+start.value:'More'};start.addEventListener('input',label);$('generateTrainWeekBtn').addEventListener('click',()=>setTimeout(label));$('undoTrainWeekBtn').addEventListener('click',()=>setTimeout(label,3000));
 
- // --- Discord Posts ---------------------------------------------------------------
+ // --- Discord posts (Settings) ---------------------------------------------------------------
  const POSTS={
   daily:{title:'Today’s schedule',text:'Today’s events, the reminders, push or save and the shiny servers.',tpl:'daily_discord',when:p=>'Every day at '+cet(p.time_utc)},
   reminders:{title:'Event reminders',text:'A short message before an event starts.',when:p=>p.minutes+' minutes before each event with the Discord box ticked'},
@@ -24,7 +24,7 @@
  function nextReminder(){const now=Date.now(),min=posts?.reminders?.minutes||30;for(let n=0;n<14;n++){const d=allianceNow();d.setDate(d.getDate()+n);const e=eventsForDate(d).filter(x=>x.remind&&Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),+x.time.slice(0,2)-1,+x.time.slice(3))-min*6e4>now)[0];if(e)return 'Next: '+eventTitle(e)+', '+(n===0?'today':n===1?'tomorrow':['Sunday',...DAYS][d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()])+' at '+e.time+' CET'}return 'No events with the box ticked in the next two weeks'}
  const sw=(key,on,name)=>'<button type="button" class="switch" role="switch" aria-checked="'+on+'" aria-label="'+esc(name)+'" data-post="'+key+'"'+(postBusy?' disabled':'')+'><i></i><span>'+(on?'On':'Off')+'</span></button>';
  function drawPosts(){
-  const box=$('discordPosts'),focus=document.activeElement?.dataset?.post;
+  const box=$('discordPosts'),focus=document.activeElement?.dataset?.post;const on=posts?Object.keys(POSTS).filter(k=>posts[k].on).length:0;$('discordPill').textContent=!posts?(postsError?'Not available':'Loading…'):posts.enabled?on+' of 3 on':'All paused';
   if(!posts){box.innerHTML='<div class="train-empty">'+(postsError?'The Discord posts could not be loaded. '+esc(postsError):'Loading the Discord posts…')+'</div>';return}
   box.innerHTML='<div class="post-all'+(posts.enabled?'':' off')+'"><div><strong>All Discord posts</strong><p>'+(posts.enabled?'Turn this off to pause everything below.':'Everything is paused. Nothing is posted until you turn this on again.')+'</p></div>'+sw('all',posts.enabled,'All Discord posts')+'</div><div class="post-grid">'+Object.entries(POSTS).map(([k,t])=>{const p=posts[k];return '<article class="post-card'+(p.on&&posts.enabled?'':' off')+'"><div class="post-head"><h3>'+t.title+'</h3>'+sw(k,p.on,t.title)+'</div><p>'+t.text+'</p><dl><dt>When</dt><dd>'+esc(t.when(p))+'</dd><dt>Who</dt><dd>'+esc(posts.ping||'No one is tagged')+'</dd><dt>Last sent</dt><dd>'+(stamp(p.last)||'Not yet')+'</dd></dl>'+(k==='reminders'?'<p class="post-next">'+esc(nextReminder())+'</p>':'')+(t.tpl?'<button type="button" class="secondary" data-post-text="'+t.tpl+'">Change the text</button>':'<button type="button" class="secondary" data-post-go="todays-schedule">Choose the events</button>')+'</article>'}).join('')+'</div>';
   if(focus)box.querySelector('[data-post="'+focus+'"]')?.focus();
@@ -34,16 +34,16 @@
  $('discordPosts').addEventListener('click',async e=>{
   const go=e.target.closest('[data-post-go]'),text=e.target.closest('[data-post-text]'),b=e.target.closest('[data-post]');
   if(go)return showPage(go.dataset.postGo);
-  if(text){showPage('settings');if($('tplBody').hidden)$('tplToggle').click();document.querySelector('[data-tpl="'+text.dataset.postText+'"]').click();$('templatePanel').scrollIntoView({block:'start'});return}
+  if(text){if($('tplBody').hidden)$('tplToggle').click();document.querySelector('[data-tpl="'+text.dataset.postText+'"]').click();$('templatePanel').scrollIntoView({block:'start'});return}
   if(!b||postBusy)return;const key=b.dataset.post,on=b.getAttribute('aria-checked')!=='true',name=key==='all'?'All Discord posts':POSTS[key].title;
   postBusy=true;say('');drawPosts();
   try{const p=await api('/rest/v1/rpc/set_discord_post',{method:'POST',body:JSON.stringify({p_key:key,p_on:on})});posts=p;say(!on?name+': off for everyone.':name+': on. Nothing is sent right now'+(p.skipped?.length?'. '+p.skipped.map(x=>x==='daily'?'Today’s schedule starts tomorrow':'Next week’s train list is already made, so it is not posted by itself').join('. '):'')+'.')}
   catch(err){say('Not saved: '+err.message,true)}
   postBusy=false;drawPosts();
  });
- const show=showPage;showPage=function(id){const r=show.apply(this,arguments);if(id==='discord-posts'&&$('discord-posts').classList.contains('active')){say('');drawPosts();loadPosts()}if(id==='dashboard')loadLastWeek();return r};
+ const show=showPage;showPage=function(id){const r=show.apply(this,arguments);if($('settings').classList.contains('active')){say('');drawPosts();loadPosts()}if(id==='dashboard')loadLastWeek();return r};
  navItems.forEach(n=>n.onclick=()=>showPage(n.dataset.page));
- setInterval(()=>{if(!document.hidden&&$('discord-posts').classList.contains('active'))loadPosts()},30000);
+ setInterval(()=>{if(!document.hidden&&$('settings').classList.contains('active'))loadPosts()},30000);
 
  // --- Last week (Monday to Sunday, CET) --------------------------------------------
  let weekAt=0,weekFor='';
@@ -69,8 +69,8 @@
   if(isEditor){const i=versusData.teams.findIndex(t=>(t.name||'').trim().toUpperCase()==='8EER');let w=0;if(i>=0)for(let x=1;x<=VERSUS_WEEKS&&resultFor(i,x);x++)w=x;if(w){const p=versusPairings(w).find(p=>p.a===i||p.b===i),won=resultFor(i,w)==='W';tile('Latest VS result',won?'Won':'Lost','week '+w+(p?' against '+esc(versusData.teams[p.a===i?p.b:p.a].name):''),won?'up':'down')}}
   $('lastWeekDates').textContent=shortDay(key)+' – '+shortDay(key,6);$('lastWeekTiles').innerHTML=tiles.join('');$('lastWeek').hidden=!tiles.length;
  }
- const growth=loadRosterGrowth;loadRosterGrowth=function(){loadLastWeek();if(!posts&&$('discord-posts').classList.contains('active'))loadPosts();return growth.apply(this,arguments)};
- const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadLastWeek();if($('discord-posts').classList.contains('active'))loadPosts();return r};
+ const growth=loadRosterGrowth;loadRosterGrowth=function(){loadLastWeek();if(!posts&&$('settings').classList.contains('active'))loadPosts();return growth.apply(this,arguments)};
+ const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadLastWeek();if($('settings').classList.contains('active'))loadPosts();return r};
  const versus=renderVersus;renderVersus=function(){const r=versus.apply(this,arguments);weekAt=0;return r};
 
  // --- Pictures to share: drawn here in the browser, nothing is uploaded -------------
