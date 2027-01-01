@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-02.1"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-02.2"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="logo-192.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><link rel="preconnect" href="https://dznwbouaslgmdzfjglcm.supabase.co" crossorigin><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body class="viewer connecting loading booting">
@@ -82,14 +82,16 @@
 <div class="look-pills ds-side" id="dsSide" role="group" aria-label="Team"></div>
 <div id="ds-teams" class="ds-teams"></div>
 <div id="ds-plan" hidden><div id="dsPlan"></div><section class="ds-message" id="dsMessage" hidden><div><h3>Message for the game mail</h3><div class="ds-actions"><button type="button" class="primary" id="dsMailCopyBtn">Copy message</button><button type="button" class="secondary" data-act="discord">Post to Discord now</button></div></div><p class="ds-hint" id="dsAuto"></p><details><summary>Read or change the text</summary><textarea id="dsMailText" class="train-email-text" spellcheck="false" aria-label="Message"></textarea><button type="button" class="secondary" id="dsMailRegenBtn">Make the text again</button></details></section></div>
-<div id="ds-signups" hidden><div id="dsSign"></div></div></section>
+<div id="ds-signups" hidden><div id="dsSign"></div></div>
+<div id="ds-skipped" hidden><div id="dsSkip"></div></div></section>
 <section class="page storm" id="canyon-storm"><div class="ds-top"><div><h2 id="csDate"></h2><span class="pill r4-only" id="canyonStormSaveStatus" role="status">Loading shared roster…</span></div><div class="look-pills" id="csTabs" role="group" aria-label="Show"></div></div>
 <input type="file" id="csPictureInput" accept="image/*" multiple hidden>
 <div class="desert-picture-review" id="csPictureReview" hidden><div class="panel-head"><div><span class="eyebrow">PICTURE IMPORT</span><h3 id="csPictureTitle">Review Team A members + THP</h3></div><button class="modal-close" id="csPictureClose">×</button></div><p class="pic-status" id="csPictureStatus" role="status"></p><div class="desert-picture-review-grid"><div><img id="csPicturePreview" alt=""><div class="pic-strip" id="csPictureStrip"></div><button type="button" class="secondary pic-more" id="csPictureMore">Add more pictures</button><p class="muted small">Up to 10 pictures. The first 20 names become starters, the next 10 substitutes, so put the starters first with the arrows.</p></div><div><p class="muted">The pictures are read here in your browser. Check the names and THP before you add them to the team.</p><label class="ds-picture-date">Event date<input type="date" id="csPictureEventDate"></label><textarea id="csPictureNames" class="train-email-text" placeholder="The text from the pictures shows here. You can correct it before matching."></textarea></div></div><div id="csPictureMatches" class="ds-picture-matches"></div><div class="member-actions"><button class="secondary" id="csMatchPictureNames">Re-scan text</button><button class="primary" id="csApplyPictureNames" disabled>Add to team</button></div></div>
 <div id="csNotes"></div>
 <div class="ds-find" id="csFindBox"><label for="csFind">Find your name</label><input type="search" id="csFind" autocomplete="off" placeholder="Type a name"><div id="csFound" role="status"></div></div>
 <div class="look-pills ds-side" id="csSide" role="group" aria-label="Team"></div>
-<div id="cs-teams" class="ds-teams"></div></section>
+<div id="cs-teams" class="ds-teams"></div>
+<div id="cs-skipped" hidden><div id="csSkip"></div></div></section>
 <section class="page" id="transfer"><div class="section-intro"><div><span class="eyebrow accent">ROSTER MANAGEMENT</span><h2>Transfer Planning</h2><p>Applicants for transfer, and how many seats of each kind are left.</p></div><div class="member-actions"><span class="pill" id="transferSaveStatus">Loading…</span><button class="primary" id="transferAddBtn">Add applicant</button></div></div><div class="transfer-old" id="transferOld" hidden></div>
 <div class="transfer-capacity-grid" id="transferCapacity"></div>
 <article class="panel"><div class="panel-head"><div><span class="eyebrow">TRANSFER APPLICANTS</span><h3>Applicants</h3></div><span class="pill" id="transferApplicantCount">0 applicants</span></div><p class="muted">The seat you pick counts towards the limits above. All R4s see and change the same list.</p><div class="transfer-table-wrap"><table class="transfer-table"><thead><tr><th>#</th><th>Server</th><th>Name</th><th>Transfer Seat</th><th>Hero Power (M)</th><th>Preferred Alliance</th><th>Group</th><th>Comments</th><th></th></tr></thead><tbody id="transferRows"></tbody></table></div></article></section>

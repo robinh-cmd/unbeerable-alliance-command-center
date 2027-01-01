@@ -6,7 +6,7 @@
 function stormPage(o){
  const P=o.p,$=id=>document.getElementById(id),page=$(o.page),D=o.data;
  const KINDS=[['starters','Starters',20,'starter'],['subs','Substitutes',10,'substitute']],T=['a','b'],low=n=>String(n).toLocaleLowerCase(),NAME={a:'Team A',b:'Team B'};
- let tab='teams',open=null,game=null,gameOk=false,history=[],posts=null,find='',mailEdited={};
+ let tab='teams',open=null,game=null,gameOk=false,leftOk=true,history=[],posts=null,find='',mailEdited={};
  const put=(id,html)=>{const e=$(id);if(e&&e._html!==html){e._html=html;e.innerHTML=html}};
  const power=(t,n)=>parseTHP(D()[t].thp?.[n])||parseTHP(desertMember(n)?.power);
  const list=(t,k)=>D()[t][k].filter(Boolean),all=t=>[...list(t,'starters'),...list(t,'subs')];
@@ -107,9 +107,36 @@ function stormPage(o){
   put(P+'Sign','<p class="ds-hint"><strong>'+date(game.event_date)+'</strong><span>'+s.length+' of '+game.players.length+' signed up · last look in the game: '+seen()+'</span></p>'
    +(teams?box('Signed up, but no place',out,out.length?'They go first when you let the website suggest the next teams.':''):'')
    +'<div class="ds-two">'+box('Team A · '+time('a',game.event_date),only(1))+box('Team B · '+time('b',game.event_date),only(2))+'</div>'+(both.length?box('Both times are fine',both):'')
-   +box('Not signed up',no,'',no.length?btn('copyno','Copy names'):'')
-   +(history.length?'<section class="ds-sign"><details><summary>Left out at earlier events</summary>'+history.slice(0,10).map(h=>'<p><b>'+date(h.event_date)+'</b> '+(h.skipped_members.length?h.skipped_members.map(esc).join(', '):'nobody')+'</p>').join('')+'</details></section>':''));
+   +box('Not signed up',no,'',no.length?btn('copyno','Copy names'):''));
  }
+ // ---- skipped (R4s): who signed up but got no place, per week ----------------------------------
+ // Desert Storm: written by the game sync. Canyon Storm: by hand, as long as the game sends nothing.
+ let skipDay='',skipMsg='';
+ function drawSkip(){
+  if(!isEditor)return;if(!leftOk){put(P+'Skip','<p class="ds-none">The skipped list could not be loaded.</p>');return}
+  const people=new Map();history.forEach((h,i)=>new Set(h.skipped_members).forEach(n=>{const p=people.get(low(n))||{name:n,weeks:[]};p.weeks.push(i);people.set(low(n),p)}));
+  const row=p=>{let run=0;while(p.weeks.includes(p.weeks[0]+run))run++;return{...p,n:p.weeks.length,run}},top=[...people.values()].map(row).sort((a,b)=>b.n-a.n||a.weeks[0]-b.weeks[0]||plainName(a.name).localeCompare(plainName(b.name)));
+  const week=h=>'<section class="ds-sign"><h4>'+date(h.event_date)+(h.event_date.slice(0,4)!==thisEvent().slice(0,4)?' '+h.event_date.slice(0,4):'')+'<span>'+h.skipped_members.length+'</span></h4>'+(h.skipped_members.length?'<ul>'+h.skipped_members.map(n=>'<li><strong>'+esc(n)+'</strong>'+(o.game?'':'<button type="button" class="ds-x" data-unskip="'+h.event_date+'" data-name="'+esc(n)+'" aria-label="Remove '+esc(n)+' from '+date(h.event_date)+'">×</button>')+'</li>').join('')+'</ul>':'<p class="ds-none">Everybody who signed up got a place.</p>')+'</section>';
+  skipDay=skipDay||thisEvent();const there=history.find(h=>h.event_date===skipDay)?.skipped_members.map(low)||[];
+  put(P+'Skip','<p class="ds-hint">'+(o.game?'Signed up, but no place in a team. The game sync fills this in every week.':'Signed up, but no place in a team. '+o.name+' has no link to the game yet, so add the names here.')+'</p>'
+   +(o.game?'':'<section class="ds-sign"><h4>Add a skipped member</h4><div class="ds-skipadd"><label>Event day<input type="date" data-skip="day" value="'+skipDay+'"></label><label>Member<select data-skip="who"><option value="">Choose…</option>'+activeMembers().filter(m=>!there.includes(low(m.name))).sort(byName).map(m=>opt(m.name,nameLabel(m.name))).join('')+'</select></label></div><p class="ds-skipmsg" role="status">'+esc(skipMsg)+'</p></section>')
+   +(history.length?'<section class="ds-sign"><h4>Skipped most often<span>'+top.length+'</span></h4>'+(top.length?'<ul>'+top.map(p=>'<li><strong>'+esc(p.name)+'</strong><span>'+p.n+(p.n===1?' time':' times')+'</span><em>'+(p.run>1&&p.weeks[0]===0?p.run+' weeks in a row':'last on '+date(history[p.weeks[0]].event_date))+'</em></li>').join('')+'</ul>':'<p class="ds-none">Nobody.</p>')+'</section>'
+     +history.slice(0,8).map(week).join('')+(history.length>8?'<details class="ds-older"><summary>'+(history.length-8)+' earlier weeks</summary>'+history.slice(8).map(week).join('')+'</details>':'')
+    :'<p class="ds-none">'+(o.game?'Nothing logged yet. The next sync adds the latest event.':'Nobody added yet.')+'</p>'));
+ }
+ // reads the day again first, so two R4s don't undo each other
+ async function saveSkip(day,fn,done){
+  if(!isEditor||skipBusy)return;skipBusy=true;
+  try{
+   const now=await api('/rest/v1/'+o.left+'?select=skipped_members&event_date=eq.'+day),names=fn(now?.[0]?.skipped_members||[]);
+   if(names.length)await api('/rest/v1/'+o.left+'?on_conflict=event_date',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({event_date:day,skipped_members:names,updated_at:new Date().toISOString()})});
+   else await api('/rest/v1/'+o.left+'?event_date=eq.'+day,{method:'DELETE',headers:{Prefer:'return=minimal'}});
+   skipMsg=done;
+  }catch(e){skipMsg='Not saved: '+e.message}
+  skipBusy=false;await loadLeft();render();
+ }
+ let skipBusy=false;
+ async function loadLeft(){try{history=await api('/rest/v1/'+o.left+'?select=event_date,skipped_members&order=event_date.desc&limit=60')||[];history.forEach(h=>{h.skipped_members=(h.skipped_members||[]).filter(Boolean).map(String)});leftOk=true}catch(e){console.warn(o.name+': skipped list not loaded',e);leftOk=false}}
  const leftOutBefore=()=>history.find(h=>h.event_date<game.event_date)?.skipped_members||[];
 
  // ---- Discord: an R4 posts one team, after seeing the text ----------------------------------
@@ -121,17 +148,19 @@ function stormPage(o){
 
  // ---- the page -------------------------------------------------------------------------------
  function render(){
-  const d=D(),hide=!isEditor&&d.draft,iso=d.event||thisEvent();if(!isEditor&&tab==='signups')tab='teams';
+  const d=D(),hide=!isEditor&&d.draft,iso=d.event||thisEvent();if(!isEditor&&['signups','skipped'].includes(tab))tab='teams';
   $(P+'Date').textContent=hide?'':(d.event?date(d.event):'');page.classList.toggle('ds-hidden',!!hide);
-  put(P+'Tabs',[['teams','Teams'],['plan','Battle plan'],...(isEditor&&o.game?[['signups','Sign-ups']]:[])].filter(([v])=>v!=='plan'||o.plan).map(([v,t])=>'<button type="button" data-tab="'+v+'" aria-pressed="'+(v===tab)+'">'+t+'</button>').join(''));
+  const tabs=[['teams','Teams'],...(o.plan?[['plan','Battle plan']]:[]),...(isEditor&&o.game?[['signups','Sign-ups']]:[]),...(isEditor?[['skipped','Skipped']]:[])],lists=['signups','skipped'].includes(tab);put(P+'Tabs',tabs.map(([v,t])=>'<button type="button" data-tab="'+v+'" aria-pressed="'+(v===tab)+'">'+t+'</button>').join(''));
   put(P+'Notes',hide?'<div class="ds-note"><p><strong>The teams for '+date(iso)+' are not ready yet</strong><span>They show here as soon as the R4s are done.</span></p></div>':notes());
-  for(const v of ['teams','plan','signups']){const e=$(P+'-'+v);if(e)e.hidden=hide||v!==tab}$(P+'Tabs').hidden=!o.plan&&!o.game;$(P+'FindBox').hidden=hide||tab==='signups';$(P+'Side').hidden=hide||tab==='signups';page.dataset.tab=tab;
+  for(const v of ['teams','plan','signups','skipped']){const e=$(P+'-'+v);if(e)e.hidden=hide||v!==tab}$(P+'Tabs').hidden=tabs.length<2;$(P+'FindBox').hidden=hide||lists;$(P+'Side').hidden=hide||lists;page.dataset.tab=tab;
   put(P+'Side',T.map(t=>'<button type="button" data-side="'+t+'" aria-pressed="'+(t===o.team())+'">'+NAME[t]+'</button>').join(''));if(hide)return;
-  if(tab==='teams')put(P+'-teams',T.map(teamCard).join(''));if(tab==='plan')drawPlan();if(tab==='signups')drawSign();drawFind();
+  if(tab==='teams')put(P+'-teams',T.map(teamCard).join(''));if(tab==='plan')drawPlan();if(tab==='signups')drawSign();if(tab==='skipped')drawSkip();drawFind();
  };
  const change=(teams,fn)=>{fn();for(const t of teams)D()[t].edited=true;const m={};for(const t of T)for(const n of all(t)){const v=D().a.thp?.[n]||D().b.thp?.[n];if(v)m[n]=v}for(const t of T)D()[t].thp=Object.fromEntries(all(t).filter(n=>m[n]).map(n=>[n,m[n]]));open=null;save()};
  page.addEventListener('change',e=>{
   const x=e.target,at=x.dataset.at?.split(':');if(!isEditor||x.value==='')return;
+  if(x.dataset.skip==='day'){skipDay=x.value;skipMsg='';return render()}
+  if(x.dataset.skip==='who'){const n=x.value,day=skipDay;return saveSkip(day,l=>l.some(y=>low(y)===low(n))?l:[...l,n],n+' added to '+date(day)+'.').then(()=>page.querySelector('[data-skip=who]')?.focus())}
   if(x.dataset.dsPut!==undefined)change([at[0]],()=>{D()[at[0]][at[1]][+at[2]]=x.value});
   else if(x.dataset.dsMove!==undefined){const [,t,k,i]=x.value.split(':');change([...new Set([at[0],t])],()=>{const A=D()[at[0]][at[1]],B=D()[t][k];[A[+at[2]],B[+i]]=[B[+i],A[+at[2]]]})}
   else if(x.dataset.dsSquad!==undefined){const t=o.team(),now=dsMailPlan(t),map={};now.squads.forEach((s,i)=>s.players.forEach(p=>map[p.name]=i));map[x.dataset.dsSquad]=+x.value;D().plan={...D().plan,[t]:map};open=null;mailEdited[t]=false;save()}
@@ -141,6 +170,7 @@ function stormPage(o){
   if(d.tab){tab=d.tab;open=null;render();page.querySelector('[data-tab="'+tab+'"]').focus();return}
   if(d.side){o.pick(d.side);open=null;render();page.querySelector('[data-side="'+d.side+'"]').focus();return}
   if(!isEditor&&d.act!=='image')return;
+  if(d.unskip)return saveSkip(d.unskip,l=>l.filter(y=>low(y)!==low(d.name)),d.name+' removed from '+date(d.unskip)+'.');
   if(d.open){open=open===d.open?null:d.open;render();const again=page.querySelector('[data-open="'+CSS.escape(d.open)+'"]');(open&&again?.parentElement.querySelector('.ds-edit select')||again)?.focus();return}
   if(d.dsRemove!==undefined){const [t,k,i]=d.at.split(':');change([t],()=>{D()[t][k].splice(+i,1);D()[t][k].push('')});return}
   if(d.act==='image')return window.stormImage?.(o.name,D(),d.team);
@@ -160,8 +190,8 @@ function stormPage(o){
  $(P+'Find').addEventListener('input',e=>{find=e.target.value.trim();render()});
  document.addEventListener('templates-loaded',()=>{if(page.classList.contains('active'))render()});
  let asked=0;async function loadGame(force){
-  if(!o.game||!cloudReady||!isEditor||(!force&&Date.now()-asked<6e4))return;asked=Date.now();
-  try{const [g,h]=await Promise.all([api('/rest/v1/'+o.game.table+'?select=event_date,players,seen_at&order=event_date.desc&limit=1'),api('/rest/v1/'+o.game.left+'?select=event_date,skipped_members&order=event_date.desc&limit=20')]);game=g?.[0]||null;if(game)game.players=(game.players||[]).map(p=>({...p,name:members.find(m=>m.id===p.id)?.name||p.name}));history=h||[];gameOk=true}catch(e){console.warn(o.name+': sign-ups not loaded',e);gameOk=false}
+  if(!cloudReady||!isEditor||(!force&&Date.now()-asked<6e4))return;asked=Date.now();await loadLeft();
+  if(o.game)try{const g=await api('/rest/v1/'+o.game+'?select=event_date,players,seen_at&order=event_date.desc&limit=1');game=g?.[0]||null;if(game)game.players=(game.players||[]).map(p=>({...p,name:members.find(m=>m.id===p.id)?.name||p.name}));gameOk=true}catch(e){console.warn(o.name+': sign-ups not loaded',e);gameOk=false}
   if(o.plan)try{posts=await api('/rest/v1/rpc/storm_posts',{method:'POST',body:'{}'})}catch(e){console.warn('Discord posts not loaded',e)}
   if(!page.querySelector('.ds-edit'))render();
  }
@@ -197,10 +227,10 @@ const stormPost=(()=>{
   }catch(e){if(now===x)say('Could not reach the Discord connection: '+e.message,true)}
  };
 })();
-const desertPage=stormPage({p:'ds',page:'desert-storm',name:'Desert Storm',day:4,kind:t=>'desert_'+t,paused:()=>false,plan:true,game:{table:'desert_storm_game',left:'desert_storm_skip_history'},
+const desertPage=stormPage({p:'ds',page:'desert-storm',name:'Desert Storm',day:4,kind:t=>'desert_'+t,paused:()=>false,plan:true,game:'desert_storm_game',left:'desert_storm_skip_history',
  data:()=>desertStormData,set:x=>{desertStormData=x},team:()=>desertStormTeam,pick:t=>{desertStormTeam=t},save:()=>saveDesertStorm()});
 // Canyon Storm is paused in the game (1 Jan 2027). When it is back: add game, and plan once its squads are known.
-const canyonPage=stormPage({p:'cs',page:'canyon-storm',name:'Canyon Storm',day:3,kind:()=>'canyon',paused:()=>CANYON_STORM_PAUSED,plan:false,game:null,pictures:t=>openCanyonPictures(t),
+const canyonPage=stormPage({p:'cs',page:'canyon-storm',name:'Canyon Storm',day:3,kind:()=>'canyon',paused:()=>CANYON_STORM_PAUSED,plan:false,game:null,left:'canyon_storm_skip_history',pictures:t=>openCanyonPictures(t),
  data:()=>canyonStormData,set:x=>{canyonStormData=x},team:()=>canyonStormTeam,pick:t=>{canyonStormTeam=t},save:()=>saveCanyonStorm()});
 function renderDesertStorm(){desertPage.render()}
 function renderCanyonStorm(){canyonPage.render()}
