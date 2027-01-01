@@ -47,7 +47,10 @@ function resultFor(teamIndex,week){for(const [key,r] of Object.entries(versusDat
 function pathBefore(teamIndex,week){let p='';for(let w=1;w<week;w++)p+=resultFor(teamIndex,w);return p}
 function fullPath(teamIndex){let p='';for(let w=1;w<=VERSUS_WEEKS;w++){const r=resultFor(teamIndex,w);if(!r)break;p+=r}return p}
 function pathStrength(path){let n=0;for(const c of path)n=n*2+(c==='W'?1:0);return n}
-function versusPairings(week){
+// Each week builds on the weeks before it, so remember the answer until a result changes.
+let versusKnown={key:'',weeks:{}};
+function versusPairings(week){const key=versusData.teams.length+JSON.stringify(versusData.results);if(versusKnown.key!==key)versusKnown={key,weeks:{}};return versusKnown.weeks[week]||(versusKnown.weeks[week]=buildVersusPairings(week))}
+function buildVersusPairings(week){
  if(week===1)return Array.from({length:8},(_,i)=>({a:i*2,b:i*2+1,path:''}));
  const groups={};for(let i=0;i<16;i++){const p=pathBefore(i,week);if(p.length!==week-1)continue;(groups[p]??=[]).push(i)}
  return Object.keys(groups).sort((a,b)=>pathStrength(b)-pathStrength(a)||a.localeCompare(b)).flatMap(path=>{
