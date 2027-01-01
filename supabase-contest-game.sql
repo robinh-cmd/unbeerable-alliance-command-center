@@ -126,7 +126,8 @@ begin
                and v.seen_at >= (v.vs_date + 1 + time '01:45') at time zone 'UTC'
              group by 1 having count(*) >= 50 order by 1 loop
       select * into e from public.contest_days where round_id = r.id and day = d.day;
-      if found and e.source = 'manual' then continue; end if;
+      -- days checked by hand or read from Discord stay as they were (set from_game = true on such a day to take the game's scores)
+      if found and (e.source = 'manual' or (e.source = 'discord' and not e.from_game)) then continue; end if;
       select x.choices -> 'vs_day' into c from public.daily_choices x where x.day = d.day;
       if e.source = 'editor' then v_mode := e.mode; v_cap := e.cap; v_source := 'editor';
       elsif c ->> 'mode' in ('push', 'save') then
