@@ -203,17 +203,25 @@ function reloadCloudData(){if(!cloudReady)return;pullCloudRoster();loadRosterSyn
 async function readCloud(){return await api('/rest/v1/alliance_members?select=*&order=created_at.asc')}
 function signedCompact(n){const x=Number(n)||0;return (x>0?'+':x<0?'−':'')+compactTHP(Math.abs(x))}
 function growthClass(n){return Number(n)>0?'up':Number(n)<0?'down':'flat'}
+// What the dashboard compares with: the last count of the day 7 days before the newest one. No count from around then:
+// the first day after it, and the text says since when. The last count of a day, because a day can start with half a sync.
+function growthBase(data){
+ const day=x=>new Date(x.recorded_at).toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'}),back=(d,n)=>new Date(Date.parse(d)-n*864e5).toISOString().slice(0,10);
+ const days=new Map();for(const x of data)days.set(day(x),x);
+ const now=day(data[data.length-1]),want=back(now,7),all=[...days.keys()].filter(d=>d<now),from=all.filter(d=>d<=want&&d>=back(want,2)).pop()||all.find(d=>d>want);
+ return from?{row:days.get(from),text:from<=want?'in the last 7 days':'since '+new Date(from+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}:null;
+}
 async function loadRosterGrowth(){
  const powerEl=document.getElementById('dashboardPowerChange'),memberEl=document.getElementById('dashboardMemberChange'),trend=document.getElementById('dashboardGrowthTrend');
  if(!trend)return;
  try{
   const data=await api('/rest/v1/roster_growth_history?select=recorded_at,source_modified_at,member_count,total_thp,total_kills&order=recorded_at.desc&limit=90');data?.reverse();
   if(!data?.length)return;
-  const first=data[0],last=data[data.length-1],prev=data.length>1?data[data.length-2]:null;
+  const first=data[0],last=data[data.length-1],base=growthBase(data),prev=base?.row;
   const powerDelta=prev?Number(last.total_thp)-Number(prev.total_thp):0,memberDelta=prev?last.member_count-prev.member_count:0,killDelta=prev?Number(last.total_kills||0)-Number(prev.total_kills||0):0;
   const totalPowerDelta=Number(last.total_thp)-Number(first.total_thp),totalMemberDelta=last.member_count-first.member_count,totalKillDelta=Number(last.total_kills||0)-Number(first.total_kills||0);
-  if(powerEl){powerEl.className='metric-change '+growthClass(powerDelta);powerEl.textContent=prev?signedCompact(powerDelta)+' vs previous sync':'First sync'}
-  if(memberEl){memberEl.className='metric-change '+growthClass(memberDelta);memberEl.textContent=prev?(memberDelta>0?'+':'')+memberDelta+' vs previous sync':'First sync'}const killEl=document.getElementById('dashboardKillsChange');if(killEl){killEl.className='metric-change '+growthClass(killDelta);killEl.textContent=prev?(killDelta>0?'+':'')+killDelta.toLocaleString()+' vs previous sync':'First sync'}
+  if(powerEl){powerEl.className='metric-change '+growthClass(powerDelta);powerEl.textContent=prev?signedCompact(powerDelta)+' '+base.text:'First sync'}
+  if(memberEl){memberEl.className='metric-change '+growthClass(memberDelta);memberEl.textContent=prev?(memberDelta>0?'+':'')+memberDelta+' '+base.text:'First sync'}const killEl=document.getElementById('dashboardKillsChange');if(killEl){killEl.className='metric-change '+growthClass(killDelta);killEl.textContent=prev?(killDelta>0?'+':'')+killDelta.toLocaleString()+' '+base.text:'First sync'}
   const gp=document.getElementById('growthPowerDelta'),gm=document.getElementById('growthMemberDelta'),gk=document.getElementById('growthKillsDelta'),gc=document.getElementById('growthSnapshotCount'),period=document.getElementById('growthPeriod');
   if(gp){gp.className=growthClass(totalPowerDelta);gp.textContent=data.length>1?signedCompact(totalPowerDelta):'—'}
   if(gm){gm.className=growthClass(totalMemberDelta);gm.textContent=data.length>1?(totalMemberDelta>0?'+':'')+totalMemberDelta:'—'}if(gk){gk.className=growthClass(totalKillDelta);gk.textContent=data.length>1?(totalKillDelta>0?'+':'')+totalKillDelta.toLocaleString():'—'}
