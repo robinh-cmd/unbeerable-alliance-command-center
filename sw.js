@@ -1,7 +1,7 @@
 // Offline cache for the site's own files only. Database (Supabase) and CDN
 // requests always go straight to the network and are never stored.
-const CACHE = 'unbeerable-v140-oceania';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './crystals.js', './competition.js', './scores.js', './look.js', './extras.js', './logo-192.png', './manifest.webmanifest'];
+const CACHE = 'unbeerable-v141-desert-storm';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './crystals.js', './competition.js', './scores.js', './desert.js', './look.js', './extras.js', './logo-192.png', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

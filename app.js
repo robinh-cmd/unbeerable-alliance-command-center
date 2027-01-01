@@ -136,7 +136,7 @@ function templateBody(key){return savedTemplates[key]?.body||TEMPLATE_ORIGINALS[
 // a field that is null (a squad without players) takes its whole line away
 function fillTemplate(text,fields){return text.replace(/^[^\n]*\{([a-z0-9_]+)\}[^\n]*(\n\n?|$)/gm,(line,k)=>fields[k]===null?'':line).replace(/\{([a-z0-9_]+)\}/g,(all,k)=>Object.hasOwn(fields,k)?fields[k]:all)}
 async function loadTemplates(){if(!cloudReady||!isEditor)return;try{const rows=await api('/rest/v1/message_templates?select=key,body,updated_at')||[];savedTemplates=Object.fromEntries(rows.map(r=>[r.key,r]));renderTrainEmail();document.dispatchEvent(new Event('templates-loaded'))}catch(e){console.warn('Templates failed to load',e)}}
-const PUBLIC_PAGES=['dashboard','crystals','ranking','competition'];const titles={dashboard:'Dashboard',crystals:'Crystal Calculator',competition:'Competition',members:'Members',ranking:'Ranking','todays-schedule':'Today’s Schedule',vs:'Versus Duel','desert-storm':'Desert Storm','canyon-storm':'Canyon Storm',transfer:'Transfer Planning',train:'Train',settings:'Settings'};
+const PUBLIC_PAGES=['dashboard','crystals','ranking','competition','desert-storm'];const titles={dashboard:'Dashboard',crystals:'Crystal Calculator',competition:'Competition',members:'Members',ranking:'Ranking','todays-schedule':'Today’s Schedule',vs:'Versus Duel','desert-storm':'Desert Storm','canyon-storm':'Canyon Storm',transfer:'Transfer Planning',train:'Train',settings:'Settings'};
 let routing=false;function showPage(id){if(id==='discord-posts')id='settings';if(!PUBLIC_PAGES.includes(id)&&typeof isEditor!=='undefined'&&!isEditor){openLogin();return}pages.forEach(p=>p.classList.toggle('active',p.id===id));navItems.forEach(n=>n.classList.toggle('active',n.dataset.page===id));title.textContent=titles[id]||id;document.title=(titles[id]||id)+' · 8EER';sidebar.classList.remove('open');const hash=id==='dashboard'?'':'#'+id;if(!routing&&location.hash!==hash){history.pushState(null,'',hash||location.pathname+location.search);window.scrollTo(0,0)}}
 // Back/forward buttons and direct links such as /#crystals. Editor pages open once the login is known (see applyRole).
 function openFromLink(){let id=location.hash.slice(1)||'dashboard';if(id==='discord-posts')id='settings';if(!titles[id]||(!PUBLIC_PAGES.includes(id)&&!isEditor))return;routing=true;try{showPage(id)}finally{routing=false}}window.addEventListener('popstate',openFromLink);
@@ -191,11 +191,11 @@ async function refreshAuth(){if(!authSession?.refresh_token)return false;if(!ref
 async function anonymousSession(){const saved=readSession(ANON_SESSION_KEY);if(saved){authSession=saved;if(await refreshAuth())return true}const s=sessionFrom(await authPost('/auth/v1/signup',{data:{},gotrue_meta_security:{}}));if(!s)throw Error('Anonymous sign-in did not return a session. Enable Anonymous Sign-Ins in Supabase.');useSession(s);return true}
 async function ensureAuth(){const saved=readSession(SESSION_KEY);if(saved){authSession=saved;accessToken=saved.access_token;if(saved.expires_at-Date.now()/1000>120){useSession(saved)}else if(!(await refreshAuth())){if(!saved.user?.is_anonymous)alert('Your editor login has expired. Please log in again.');useSession(null)}}if(!authSession)await anonymousSession();await checkEditor();return true}
 async function checkEditor(){try{const r=await fetch(SUPA_URL+'/rest/v1/rpc/is_editor',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:'{}'});if(r.status===404){isEditor=true;editorCheckOk=false}else{isEditor=r.ok&&(await r.json())===true;editorCheckOk=r.ok}}catch{isEditor=false;editorCheckOk=false}applyRole()}
-const EDITOR_ONLY_IDS=['importMembersBtn','addMemberBtn','saveVersusBtn','versusSaveStatus','archiveVersusBtn','undoVersusArchiveBtn','resetVersusBtn','versusPictureBtn','dsPictureBtn','dsSyncMainBtn','dsAddSkipped','dsSaveSkipped','csPictureBtn','csSyncMainBtn','undoTrainWeekBtn','generateTrainWeekBtn','trainStartNumber','resetRosterBtn'];
-const EDITOR_INPUTS='.versus-result,[data-vteam],[data-ds-kind],[data-cs-kind],#dsSkipDate,#dsSkipMember,#trainStartNumber';
+const EDITOR_ONLY_IDS=['importMembersBtn','addMemberBtn','saveVersusBtn','versusSaveStatus','archiveVersusBtn','undoVersusArchiveBtn','resetVersusBtn','versusPictureBtn','csPictureBtn','csSyncMainBtn','undoTrainWeekBtn','generateTrainWeekBtn','trainStartNumber','resetRosterBtn'];
+const EDITOR_INPUTS='.versus-result,[data-vteam],[data-cs-kind],#trainStartNumber';
 let roleObserver=null;
 let roleKnown=false;function applyRole(){const viewer=!isEditor;document.body.classList.remove('connecting');if(!roleKnown){roleKnown=true;if(isEditor&&location.hash)openFromLink()}document.body.classList.toggle('viewer',viewer);if(viewer&&!PUBLIC_PAGES.some(id=>document.getElementById(id).classList.contains('active')))showPage('ranking');for(const id of EDITOR_ONLY_IDS){const el=document.getElementById(id);if(el)el.classList.add('editor-only')}const lock=()=>document.querySelectorAll(EDITOR_INPUTS).forEach(el=>{if(el.disabled!==viewer)el.disabled=viewer});lock();if(!roleObserver){let t=0;roleObserver=new MutationObserver(()=>{cancelAnimationFrame(t);t=requestAnimationFrame(()=>document.querySelectorAll(EDITOR_INPUTS).forEach(el=>{const v=!isEditor;if(el.disabled!==v)el.disabled=v}))});roleObserver.observe(document.querySelector('.main'),{childList:true,subtree:true})}const u=authSession?.user,btn=document.getElementById('authBtn');if(btn){const named=u&&!u.is_anonymous;if(named){const n=document.createElement('span');n.className='auth-name';n.textContent=(u.user_metadata?.name||u.email||'Editor').split('@')[0]+' · ';btn.replaceChildren(n,'Log out')}else btn.textContent='Editor login';btn.title=named?(isEditor?'Logged in as editor':'Logged in, but this account is not an editor'):'Log in to edit'}const badge=document.getElementById('roleBadge');if(badge){badge.textContent=isEditor?(editorCheckOk?'Editor':'Edit'):'View only';badge.classList.toggle('viewer-badge',!isEditor)}}
-function setupAuthUI(){const av=document.querySelector('.top-actions .avatar');if(av){av.id='roleBadge';av.classList.add('role-badge');av.textContent='…'}const ta=document.querySelector('.top-actions');if(ta&&!document.getElementById('authBtn')){const b=document.createElement('button');b.id='authBtn';b.className='secondary auth-btn';b.textContent='Editor login';b.onclick=()=>{const u=authSession?.user;if(u&&!u.is_anonymous)logout();else openLogin()};ta.appendChild(b)}const nav=document.querySelector('.nav');if(nav&&!document.getElementById('viewerNavHint')){const h=document.createElement('button');h.id='viewerNavHint';h.className='viewer-nav-hint';h.type='button';h.innerHTML='🔒 Members, Train, Versus, Desert Storm and more<br><b>Editor login</b>';h.onclick=()=>openLogin();nav.appendChild(h)}if(!document.getElementById('loginModal')){const m=document.createElement('div');m.className='modal-backdrop';m.id='loginModal';m.hidden=true;m.innerHTML='<form class="modal" id="loginForm"><div class="modal-head"><h3>Editor login</h3><button type="button" class="modal-close" id="closeLoginModal">×</button></div><p class="muted small">R4/R5 only. Without a login you can see the Ranking, the Dashboard, the Competition, the Crystal Calculator and the Library; the other pages and all changes need an editor login.</p><label>Email<input id="loginEmail" type="email" autocomplete="username" required></label><label style="margin-top:12px">Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><p class="roster-sync-error" id="loginError" hidden></p><div class="modal-actions"><button type="button" class="secondary" id="cancelLoginBtn">Cancel</button><button type="submit" class="primary" id="loginSubmitBtn">Log in</button></div></form>';document.body.appendChild(m);const close=()=>{m.hidden=true};document.getElementById('closeLoginModal').onclick=close;document.getElementById('cancelLoginBtn').onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('loginModal').hidden)close()});document.getElementById('loginForm').onsubmit=async e=>{e.preventDefault();await login(document.getElementById('loginEmail').value.trim(),document.getElementById('loginPassword').value)}}}
+function setupAuthUI(){const av=document.querySelector('.top-actions .avatar');if(av){av.id='roleBadge';av.classList.add('role-badge');av.textContent='…'}const ta=document.querySelector('.top-actions');if(ta&&!document.getElementById('authBtn')){const b=document.createElement('button');b.id='authBtn';b.className='secondary auth-btn';b.textContent='Editor login';b.onclick=()=>{const u=authSession?.user;if(u&&!u.is_anonymous)logout();else openLogin()};ta.appendChild(b)}const nav=document.querySelector('.nav');if(nav&&!document.getElementById('viewerNavHint')){const h=document.createElement('button');h.id='viewerNavHint';h.className='viewer-nav-hint';h.type='button';h.innerHTML='🔒 Members, Train, Versus and more<br><b>Editor login</b>';h.onclick=()=>openLogin();nav.appendChild(h)}if(!document.getElementById('loginModal')){const m=document.createElement('div');m.className='modal-backdrop';m.id='loginModal';m.hidden=true;m.innerHTML='<form class="modal" id="loginForm"><div class="modal-head"><h3>Editor login</h3><button type="button" class="modal-close" id="closeLoginModal">×</button></div><p class="muted small">R4/R5 only. Without a login you can see the Ranking, the Dashboard, the Competition, the Crystal Calculator and the Library; the other pages and all changes need an editor login.</p><label>Email<input id="loginEmail" type="email" autocomplete="username" required></label><label style="margin-top:12px">Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><p class="roster-sync-error" id="loginError" hidden></p><div class="modal-actions"><button type="button" class="secondary" id="cancelLoginBtn">Cancel</button><button type="submit" class="primary" id="loginSubmitBtn">Log in</button></div></form>';document.body.appendChild(m);const close=()=>{m.hidden=true};document.getElementById('closeLoginModal').onclick=close;document.getElementById('cancelLoginBtn').onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('loginModal').hidden)close()});document.getElementById('loginForm').onsubmit=async e=>{e.preventDefault();await login(document.getElementById('loginEmail').value.trim(),document.getElementById('loginPassword').value)}}}
 function openLogin(){const m=document.getElementById('loginModal');document.getElementById('loginError').hidden=true;document.getElementById('loginPassword').value='';m.hidden=false;setTimeout(()=>document.getElementById('loginEmail').focus(),50)}
 async function login(email,password){const err=document.getElementById('loginError'),btn=document.getElementById('loginSubmitBtn');btn.disabled=true;err.hidden=true;try{const s=sessionFrom(await authPost('/auth/v1/token?grant_type=password',{email,password}));if(!s)throw Error('Login failed.');useSession(s);await checkEditor();document.getElementById('loginModal').hidden=true;document.getElementById('loginPassword').value='';if(!isEditor)alert('You are logged in, but this account is not set up as an editor yet. Ask Robin to add it.');reloadCloudData()}catch(e){err.textContent=/invalid/i.test(e.message)?'Wrong email or password.':e.message;err.hidden=false}finally{btn.disabled=false}}
 async function logout(){const tok=accessToken;try{await fetch(SUPA_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+tok}})}catch{}useSession(null);authSession=null;accessToken='';try{await anonymousSession()}catch(e){cloudUI(false,'Cloud connection failed: '+e.message)}await checkEditor();reloadCloudData()}
@@ -482,24 +482,8 @@ document.getElementById('vsChoices').onclick=e=>{const b=e.target.closest('[data
 renderVersus();renderMembers();renderShinyCalendar();renderReminders();renderRotationCalendar();renderDashboardToday();setInterval(()=>{renderDashboardToday();renderReminders();renderShinyCalendar()},60000);initCloud();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 const DESERT_STORM_KEY='unbeerable_desert_storm_v1';
 let desertStormData={a:{starters:Array(20).fill(''),subs:Array(10).fill('')},b:{starters:Array(20).fill(''),subs:Array(10).fill('')}},desertStormTeam='a';
-function normalizeDesertStorm(x){const out={a:{starters:Array(20).fill(''),subs:Array(10).fill(''),thp:{}},b:{starters:Array(20).fill(''),subs:Array(10).fill(''),thp:{}}};for(const t of ['a','b']){for(const k of ['starters','subs']){const n=k==='starters'?20:10;(x?.[t]?.[k]||[]).slice(0,n).forEach((v,i)=>out[t][k][i]=String(v||''))}if(x?.[t]?.thp&&typeof x[t].thp==='object')out[t].thp={...x[t].thp}}return out}
-function desertSelected(exceptTeam='',exceptKind='',exceptIndex=-1){const set=new Set();for(const t of ['a','b'])for(const k of ['starters','subs'])desertStormData[t][k].forEach((n,i)=>{if(n&&!(t===exceptTeam&&k===exceptKind&&i===exceptIndex))set.add(n.toLocaleLowerCase())});return set}
+function normalizeDesertStorm(x){const out={a:{starters:Array(20).fill(''),subs:Array(10).fill(''),thp:{}},b:{starters:Array(20).fill(''),subs:Array(10).fill(''),thp:{}}};for(const t of ['a','b']){for(const k of ['starters','subs']){const n=k==='starters'?20:10;(x?.[t]?.[k]||[]).slice(0,n).forEach((v,i)=>out[t][k][i]=String(v||''))}if(x?.[t]?.thp&&typeof x[t].thp==='object')out[t].thp={...x[t].thp};if(x?.[t]?.edited)out[t].edited=true}if(/^\d{4}-\d\d-\d\d$/.test(x?.event||''))out.event=x.event;if(x?.draft)out.draft=true;if(x?.plan&&typeof x.plan==='object')out.plan={...x.plan};return out}
 function desertMember(name){return members.find(m=>m.name.toLocaleLowerCase()===String(name).toLocaleLowerCase())}
-function desertSlot(kind,i){
- const current=desertStormData[desertStormTeam][kind][i],used=desertSelected(desertStormTeam,kind,i);
- const opts=activeMembers().sort(byName).filter(m=>!used.has(m.name.toLocaleLowerCase())||m.name===current).map(m=>'<option value="'+esc(m.name)+'" '+(m.name===current?'selected':'')+'>'+esc(nameLabel(m.name))+'</option>').join('');
- const m=desertMember(current),thp=desertStormData[desertStormTeam].thp?.[current]||'—',meta=m?[m.t1&&'T1 '+m.t1,m.type].filter(Boolean).join(' · '):'';
- return '<div class="desert-slot"><span>#'+(i+1)+'</span><div class="desert-slot-member"><select data-ds-kind="'+kind+'" data-ds-index="'+i+'"><option value="">— Empty slot —</option>'+opts+'</select>'+(meta?'<small>'+esc(meta)+'</small>':'')+'</div><div class="desert-slot-thp"><small>THP</small><strong>'+esc(thp)+'</strong></div></div>'
-}
-function renderDesertStorm(){
- const label=desertStormTeam==='a'?'Team A':'Team B',d=desertStormData[desertStormTeam];
- document.querySelectorAll('[data-ds-team]').forEach(b=>b.classList.toggle('active',b.dataset.dsTeam===desertStormTeam));
- const se=document.getElementById('dsStarters'),su=document.getElementById('dsSubs');if(!se||!su)return;
- se.innerHTML=d.starters.map((_,i)=>desertSlot('starters',i)).join('');su.innerHTML=d.subs.map((_,i)=>desertSlot('subs',i)).join('');
- const sc=d.starters.filter(Boolean).length,uc=d.subs.filter(Boolean).length;
- const picBtn=document.getElementById('dsPictureBtn');if(picBtn)picBtn.textContent='Import '+label+' from pictures';document.getElementById('dsTeamLabel').textContent=label;document.getElementById('dsTeamFilled').textContent=(sc+uc)+'/30';document.getElementById('dsStarterCount').textContent=sc+'/20';document.getElementById('dsSubCount').textContent=uc+'/10';document.getElementById('dsStartersTitle').textContent=label+' · 20 Starters';document.getElementById('dsSubsTitle').textContent=label+' · 10 Subs';
- document.querySelectorAll('[data-ds-kind]').forEach(sel=>sel.onchange=()=>{const k=sel.dataset.dsKind,i=Number(sel.dataset.dsIndex);desertStormData[desertStormTeam][k][i]=sel.value;renderDesertStorm();saveDesertStorm()})
-}
 // One shared row per page. Nothing is saved before the row has been loaded, and a save only goes through
 // when nobody else saved since (seen = the version this page knows). Changes by others come in by themselves.
 function sharedRow(o){
@@ -535,34 +519,15 @@ function sharedRow(o){
 const desertShared=sharedRow({table:'desert_storm_roster',column:'roster_data',page:'desert-storm',status:'desertStormSaveStatus',name:'the Desert Storm teams',get:()=>desertStormData,set:x=>{desertStormData=normalizeDesertStorm(x)},render:()=>renderDesertStorm()});
 function loadDesertStorm(){return desertShared.load()}
 function saveDesertStorm(){desertShared.save()}
-document.querySelectorAll('[data-ds-team]').forEach(b=>b.addEventListener('click',()=>{desertStormTeam=b.dataset.dsTeam;renderDesertStorm()}));
-
-let desertPictureMatches=[],desertPictureTarget='a',desertPictureStaged=null;
 function normalizeNameMatch(s){return plainName(s).replace(/[^a-z0-9]/g,'')}
 function extractDsThp(s){
  const text=String(s||'').toUpperCase(),matches=text.match(/\b\d{1,3}(?:[.,]\d{1,3})?\s*[MBT]\b|\b\d{1,3}(?:,\d{3}){2,}\b|\b\d{7,12}\b/g);
  return matches?.length?matches[matches.length-1].replace(/\s/g,''):''
 }
 function upcomingFridayIso(){const n=new Date(),add=(5-n.getDay()+7)%7;n.setDate(n.getDate()+add);return n.toISOString().slice(0,10)}
-function matchDesertPictureNames(){
- const raw=document.getElementById('dsPictureNames')?.value||'',lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),roster=activeMembers().sort((a,b)=>normalizeNameMatch(b.name).length-normalizeNameMatch(a.name).length);
- const found=[],seen=new Set();
- for(let i=0;i<lines.length;i++){
-  const line=lines[i],norm=normalizeNameMatch(line);if(PICTURE_LINE.test(line)||!norm)continue;let m=roster.find(x=>{const n=normalizeNameMatch(x.name);return n.length>=3&&norm.includes(n)});
-  if(!m){const candidates=roster.filter(x=>{const n=normalizeNameMatch(x.name);return n.length>=4&&(n.includes(norm)||norm.includes(n))});if(candidates.length===1)m=candidates[0]}
-  if(!m)continue;const thp=pictureThp.ds[m.name]??(extractDsThp(line)||extractDsThp(lines[i+1]||''));
-  if(seen.has(m.name.toLocaleLowerCase())){const old=found.find(x=>x.name===m.name);if(old&&!old.thp)old.thp=thp;continue}seen.add(m.name.toLocaleLowerCase());
-  found.push({input:line,name:m.name,thp,quality:norm.includes(normalizeNameMatch(m.name))?'Detected':'Possible'})
- }
- desertPictureMatches=found;
- const box=document.getElementById('dsPictureMatches'),apply=document.getElementById('dsApplyPictureNames'),status=document.getElementById('dsPictureStatus');
- if(box)box.innerHTML=desertPictureMatches.map((x,i)=>'<div class="ds-picture-match '+(x.name?'matched':'unmatched')+'"><span>'+esc(x.input)+'</span><strong>'+esc(x.name)+'</strong><label>THP<input class="ds-picture-thp-input" data-ds-thp-index="'+i+'" value="'+esc(x.thp)+'" placeholder="e.g. 172M"></label><small>'+x.quality+'</small></div>').join('');
- box?.querySelectorAll('[data-ds-thp-index]').forEach(inp=>inp.oninput=()=>{const x=desertPictureMatches[Number(inp.dataset.dsThpIndex)];x.thp=pictureThp.ds[x.name]=inp.value.trim();const good=desertPictureMatches.filter(x=>x.name&&x.thp).length;if(apply)apply.disabled=!good});
- if(apply)apply.disabled=!desertPictureMatches.some(x=>x.name&&x.thp);if(status)status.textContent=pictureSummary(desertPictureMatches)
-}
 // --- Team pictures: several at once, read one after another in this browser ---------
 // The text of every picture stands in the text box under its own "— Picture 2 —" line, so it can be corrected.
-const PICTURES_MAX=10,PICTURE_LINE=/^— Picture \d+ —$/,pictureThp={ds:{},cs:{}};
+const PICTURES_MAX=10,PICTURE_LINE=/^— Picture \d+ —$/,pictureThp={cs:{}};
 function pictureSummary(list){
  const n=list.length,no=list.filter(x=>!x.thp).map(x=>x.name),extra=list.filter(x=>x.thp).length-30;
  return !n?'No roster names were found. Correct the text and press Re-scan text.':n+' of 30 players found.'+(no.length?' No THP for '+no.slice(0,5).join(', ')+(no.length>5?' and '+(no.length-5)+' more':'')+': fill it in, or they are left out.':'')+(extra>0?' That is '+extra+' too many: only the first 30 are added to the team.':'')+' Check the names and THP, then press Add to team.'
@@ -604,32 +569,6 @@ function pictureReader(p,{match,prepare}){
  $('PictureClose').addEventListener('click',()=>{run++;reading=false;items.forEach(x=>{if(x.state==='reading')x.state='waiting'})});
  return{fresh:()=>{more=false}};
 }
-async function saveDesertThpObservations(rows){
- if(!rows.length)return;await api('/rest/v1/desert_storm_thp_observations?on_conflict=event_date,member_name',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)})
-}
-async function applyDesertPictureNames(){
- const approved=desertPictureMatches.filter(x=>x.name&&x.thp).slice(0,30),names=[...new Set(approved.map(x=>x.name))],d=desertStormData[desertPictureTarget],status=document.getElementById('dsPictureStatus'),date=document.getElementById('dsPictureEventDate')?.value||upcomingFridayIso(),sync=document.getElementById('dsSyncPictureData');
- if(!approved.length)return;
- d.starters=Array(20).fill('');d.subs=Array(10).fill('');d.thp={};approved.forEach(x=>d.thp[x.name]=x.thp);names.slice(0,20).forEach((n,i)=>d.starters[i]=n);names.slice(20,30).forEach((n,i)=>d.subs[i]=n);
- desertPictureStaged={date,team:desertPictureTarget,rows:approved.map((x,i)=>({event_date:date,team:desertPictureTarget.toUpperCase(),role:i<20?'starter':'substitute',slot_number:i<20?i+1:i-19,member_name:x.name,thp:x.thp,sync_status:'pending'}))};
- desertStormTeam=desertPictureTarget;renderDesertStorm();saveDesertStorm();if(sync)sync.disabled=false;const mainSync=document.getElementById('dsSyncMainBtn');if(mainSync){mainSync.disabled=false;mainSync.textContent='Send THP · '+approved.length}if(status)status.textContent='Added '+approved.length+' THP values to the team. Check them once more above, then press Send THP.'
-}
-async function syncDesertPictureData(){
- const status=document.getElementById('dsPictureStatus'),sync=document.getElementById('dsSyncPictureData');if(!desertPictureStaged?.rows?.length)return;
- desertPictureStaged.rows.forEach((r,i)=>{const current=desertPictureMatches.find(x=>x.name===r.member_name);if(current?.thp)r.thp=current.thp.trim()});
- try{sync.disabled=true;const mainSync=document.getElementById('dsSyncMainBtn');if(mainSync){mainSync.disabled=true;mainSync.textContent='Sending…'}if(status)status.textContent='Sending the Desert Storm THP…';await saveDesertThpObservations(desertPictureStaged.rows);if(status)status.textContent='Sent. The THP is waiting to be added to Members and the growth history.';desertPictureStaged=null;if(mainSync)mainSync.textContent='Send THP';setTimeout(()=>{const review=document.getElementById('dsPictureReview');if(review)review.hidden=true},900)}
- catch(e){sync.disabled=false;const mainSync=document.getElementById('dsSyncMainBtn');if(mainSync){mainSync.disabled=false;mainSync.textContent='Send THP again'}if(status)status.textContent='Could not send: '+e.message}
-}
-function openDesertPictureImport(){desertPictureTarget=desertStormTeam;desertPictures.fresh();const input=document.getElementById('dsPictureInput');if(input)input.click()}
-document.getElementById('dsPictureBtn')?.addEventListener('click',openDesertPictureImport);
-const desertPictures=pictureReader('ds',{match:matchDesertPictureNames,prepare:()=>{desertPictureStaged=null;const b=document.getElementById('dsSyncMainBtn');b.disabled=true;b.textContent='Send THP';document.getElementById('dsPictureTitle').textContent='Team '+desertPictureTarget.toUpperCase()+' from pictures'}});
-document.getElementById('dsMatchPictureNames')?.addEventListener('click',matchDesertPictureNames);
-document.getElementById('dsApplyPictureNames')?.addEventListener('click',applyDesertPictureNames);
-document.getElementById('dsSyncPictureData')?.addEventListener('click',syncDesertPictureData);
-document.getElementById('dsSyncMainBtn')?.addEventListener('click',syncDesertPictureData);
-document.getElementById('dsPictureClose')?.addEventListener('click',()=>document.getElementById('dsPictureReview').hidden=true);
-
-
 const CANYON_STORM_KEY='unbeerable_canyon_storm_v1';let canyonStormTeam='a',canyonStormData=normalizeDesertStorm(null),canyonPictureMatches=[],canyonPictureTarget='a',canyonPictureStaged=null;
 function canyonSlot(kind,i){
  const name=canyonStormData[canyonStormTeam][kind][i]||'',used=new Set([...canyonStormData.a.starters,...canyonStormData.a.subs,...canyonStormData.b.starters,...canyonStormData.b.subs].filter(Boolean));
@@ -649,27 +588,6 @@ document.querySelectorAll('[data-cs-team]').forEach(b=>b.addEventListener('click
 document.getElementById('csPictureBtn')?.addEventListener('click',()=>{canyonPictureTarget=canyonStormTeam;canyonPictures.fresh();document.getElementById('csPictureInput').click()});
 const canyonPictures=pictureReader('cs',{match:matchCanyonPictureNames,prepare:()=>{canyonPictureStaged=null;const b=document.getElementById('csSyncMainBtn');b.disabled=true;b.textContent='Send THP';document.getElementById('csPictureTitle').textContent='Team '+canyonPictureTarget.toUpperCase()+' from pictures'}});
 document.getElementById('csMatchPictureNames')?.addEventListener('click',matchCanyonPictureNames);document.getElementById('csApplyPictureNames')?.addEventListener('click',stageCanyonPicture);document.getElementById('csSyncPictureData')?.addEventListener('click',syncCanyonPicture);document.getElementById('csSyncMainBtn')?.addEventListener('click',syncCanyonPicture);document.getElementById('csPictureClose')?.addEventListener('click',()=>document.getElementById('csPictureReview').hidden=true);
-let dsSkipHistory=[],dsSkipDraft=[],dsSkipMode=false;
-function dsPreviousSkipped(){return new Set((dsSkipHistory[0]?.skipped_members||[]).map(n=>String(n).toLocaleLowerCase()))}
-function renderDsSkip(){
- const view=document.getElementById('dsSkippedView');if(!view)return;view.hidden=!dsSkipMode;
- const summary=document.querySelector('#desert-storm .desert-team-summary'),starters=document.querySelector('#dsStarters')?.closest('article'),subs=document.querySelector('#dsSubs')?.closest('article');
- [summary,starters,subs].forEach(e=>{if(e)e.hidden=dsSkipMode});const pic=document.getElementById('dsPictureBtn');if(pic)pic.hidden=dsSkipMode;if(!dsSkipMode)return;
- const blocked=dsPreviousSkipped(),chosen=new Set(dsSkipDraft.map(n=>n.toLocaleLowerCase())),eligible=activeMembers().filter(m=>!blocked.has(m.name.toLocaleLowerCase())&&!chosen.has(m.name.toLocaleLowerCase())).sort(byName),sel=document.getElementById('dsSkipMember');
- sel.innerHTML='<option value="">Select eligible member</option>'+eligible.map(m=>'<option value="'+esc(m.name)+'">'+esc(nameLabel(m.name))+'</option>').join('');
- document.getElementById('dsSkipCount').textContent=dsSkipDraft.length;document.getElementById('dsLastSkipCount').textContent=blocked.size;document.getElementById('dsEligibleSkipCount').textContent=eligible.length;
- document.getElementById('dsCurrentSkipped').innerHTML=dsSkipDraft.length?dsSkipDraft.map((n,i)=>'<button class="ds-skip-chip" data-remove-skip="'+i+'">'+esc(n)+' ×</button>').join(''):'<div class="train-empty">No members selected yet.</div>';
- document.querySelectorAll('[data-remove-skip]').forEach(b=>b.onclick=()=>{dsSkipDraft.splice(Number(b.dataset.removeSkip),1);renderDsSkip()});
- document.getElementById('dsSkipHistoryCount').textContent=dsSkipHistory.length+' events';document.getElementById('dsSkipHistory').innerHTML=dsSkipHistory.length?dsSkipHistory.map((h,i)=>'<div class="ds-skip-history-item"><div><strong>'+h.event_date+'</strong><span>'+h.skipped_members.length+' skipped</span></div><p>'+h.skipped_members.map(esc).join(' · ')+'</p>'+(i===0?'<small>Blocked from next event</small>':'')+'</div>').join(''):'<div class="train-empty">No skip history saved yet.</div>'
-}
-async function loadDsSkipHistory(){try{dsSkipHistory=await api('/rest/v1/desert_storm_skip_history?select=event_date,skipped_members&order=event_date.desc&limit=52')||[]}catch(e){console.warn(e)}const d=document.getElementById('dsSkipDate');if(d&&!d.value){const n=new Date(),add=(5-n.getDay()+7)%7;n.setDate(n.getDate()+add);d.value=n.toISOString().slice(0,10)}renderDsSkip()}
-async function saveDsSkipEvent(){const date=document.getElementById('dsSkipDate')?.value;if(!date)return;const blocked=dsPreviousSkipped();if(dsSkipDraft.some(n=>blocked.has(n.toLocaleLowerCase())))return;try{await api('/rest/v1/desert_storm_skip_history?on_conflict=event_date',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({event_date:date,skipped_members:dsSkipDraft,updated_at:new Date().toISOString()})});dsSkipDraft=[];await loadDsSkipHistory()}catch(e){console.warn(e)}}
-document.getElementById('dsSkippedTab')?.addEventListener('click',()=>{dsSkipMode=true;document.querySelectorAll('[data-ds-team]').forEach(b=>b.classList.remove('active'));document.getElementById('dsSkippedTab').classList.add('active');renderDsSkip()});
-document.querySelectorAll('[data-ds-team]').forEach(b=>b.addEventListener('click',()=>{dsSkipMode=false;document.getElementById('dsSkippedTab')?.classList.remove('active');renderDsSkip()}));
-document.getElementById('dsAddSkipped')?.addEventListener('click',()=>{const s=document.getElementById('dsSkipMember');if(s?.value){dsSkipDraft.push(s.value);renderDsSkip()}});
-document.getElementById('dsSaveSkipped')?.addEventListener('click',saveDsSkipEvent);loadDsSkipHistory();
-
-
 const TRANSFER_KEY='unbeerable_transfer_planning_v1',TRANSFER_START={Elite:0,Contributor:3,Pioneer:30,Follower:40};
 let transferLimits={...TRANSFER_START},transferApplicants=[];
 const transferShared=sharedRow({table:'transfer_planning',column:'plan',page:'transfer',status:'transferSaveStatus',name:'the transfer plan',editorsOnly:true,
@@ -695,16 +613,15 @@ function renderTransfer(){
 }
 document.getElementById('transferAddBtn')?.addEventListener('click',()=>{if(!transferShared.isLoaded())return alert('The transfer plan has not loaded yet. Try again in a moment.');transferApplicants.push({server:'',name:'',seat:'',power:'',alliance:'',group:'',comments:''});saveTransfer();renderTransfer()});renderTransfer();
 
-/* ---------- Desert Storm: battle mail (squads balanced by THP) ---------- */
+/* ---------- Desert Storm: squads and battle message (the page itself is desert.js) ---------- */
 const DS_MAIL_SQUADS=[
- {title:'🔴 SQUAD 1 – SUPPORT & NUCLEAR SILO'},
- {title:'🏥 SQUAD 2 – HOSPITALS',hospitals:true},
- {title:'🔬 SQUAD 3.1 – SCIENCE HUB'},
- {title:'🛢️ SQUAD 3.2 – REFINERIES'},
- {title:'🏭 SQUAD 3.3 – BUFFS & SUPPORT'}
+ {title:'🔴 SQUAD 1 – SUPPORT & NUCLEAR SILO',short:'Squad 1 · Support & Nuclear Silo',job:'Help teammates and take the Nuclear Silo when it opens.'},
+ {title:'🏥 SQUAD 2 – HOSPITALS',short:'Squad 2 · Hospitals',job:'Take and hold Hospitals 1 and 2, later 3 and 4.',hospitals:true},
+ {title:'🔬 SQUAD 3.1 – SCIENCE HUB',short:'Squad 3.1 · Science Hub',job:'Take it early and never leave it empty.'},
+ {title:'🛢️ SQUAD 3.2 – REFINERIES',short:'Squad 3.2 · Refineries',job:'Take 1 and 2, and always keep at least one.'},
+ {title:'🏭 SQUAD 3.3 – BUFFS & SUPPORT',short:'Squad 3.3 · Buffs & Support',job:'Info Center first, later Arsenal and Mercenary Factory.'}
 ];
-let dsMailMode=false,dsMailTeam='a',dsMailEdited=false;
-function dsPlayerThp(team,name){const own=parseTHP(desertStormData[team]?.thp?.[name]);if(own)return own;return parseTHP(desertMember(name)?.power)}
+function dsPlayerThp(team,name){return parseTHP(desertStormData[team]?.thp?.[name])||parseTHP(desertMember(name)?.power)}
 // Split players into squads of (almost) equal size with total THP as even as possible.
 function dsBalanceSquads(players,count){
  const n=players.length,cap=Array.from({length:count},(_,i)=>Math.floor(n/count)+(i<n%count?1:0)),sq=cap.map(()=>[]),tot=Array(count).fill(0);
@@ -712,50 +629,25 @@ function dsBalanceSquads(players,count){
  for(let pass=0,improved=true;improved&&pass<100;pass++){improved=false;for(let a=0;a<count;a++)for(let b=a+1;b<count;b++)for(let i=0;i<sq[a].length;i++)for(let j=0;j<sq[b].length;j++){const d=sq[a][i].thp-sq[b][j].thp;if(!d)continue;if(Math.abs(tot[a]-tot[b]-2*d)<Math.abs(tot[a]-tot[b])-1){const t=sq[a][i];sq[a][i]=sq[b][j];sq[b][j]=t;tot[a]-=d;tot[b]+=d;improved=true}}}
  return sq.map((s,i)=>({players:s.sort((a,b)=>b.thp-a.thp||a.name.localeCompare(b.name)),total:tot[i]}))
 }
+// The squads an R4 made (desertStormData.plan[team] = {name: squad number}); without them they are balanced by THP.
+// Somebody who came into the team later goes to the smallest squad, and of those to the weakest.
+function dsSquads(team,players){
+ const own=desertStormData.plan?.[team],n=DS_MAIL_SQUADS.length;if(!own||!players.some(p=>own[p.name]>=0&&own[p.name]<n))return dsBalanceSquads(players,n);
+ const sq=Array.from({length:n},()=>({players:[],total:0})),put=(i,p)=>{sq[i].players.push(p);sq[i].total+=p.thp},late=[];
+ for(const p of players){const i=own[p.name];if(Number.isInteger(i)&&i>=0&&i<n)put(i,p);else late.push(p)}
+ for(const p of late.sort((a,b)=>b.thp-a.thp))put(sq.map((x,i)=>i).sort((a,b)=>sq[a].players.length-sq[b].players.length||sq[a].total-sq[b].total)[0],p);
+ for(const x of sq)x.players.sort((a,b)=>b.thp-a.thp||a.name.localeCompare(b.name));return sq;
+}
 function dsMailPlan(team){
  const d=desertStormData[team],names=d.starters.filter(Boolean),subs=d.subs.filter(Boolean);
  const known=names.map(n=>dsPlayerThp(team,n)).filter(Boolean).sort((a,b)=>a-b),median=known.length?known[Math.floor(known.length/2)]:0;
  const missing=[];const players=names.map(n=>{let thp=dsPlayerThp(team,n);if(!thp){missing.push(n);thp=median}return{name:n,thp}});
- const squads=dsBalanceSquads(players,DS_MAIL_SQUADS.length).map((s,i)=>({...DS_MAIL_SQUADS[i],...s}));
- const h=squads.find(s=>s.hospitals);if(h){const p=h.players;h.pairs=[[p[0],p[3]].filter(Boolean),[p[1],p[2]].filter(Boolean)]}
+ const squads=dsSquads(team,players).map((s,i)=>({...DS_MAIL_SQUADS[i],...s}));
+ const h=squads.find(s=>s.hospitals);if(h)h.pairs=[0,1].map(k=>h.players.filter((p,i)=>[0,3].includes(i%4)===!k));
  return{team,label:team==='a'?'TEAM A':'TEAM B',squads,subs,missing,starters:names.length}
 }
 function dsMailFields(plan){const dot=a=>a.length?a.map(p=>p.name||p).join(' • '):null,f={team:plan.label,substitutes:dot(plan.subs)||'—',substitute_count:String(plan.subs.length)};plan.squads.forEach((q,i)=>{f['squad_'+(i+1)]=dot(q.players);if(q.hospitals)q.pairs.forEach((p,k)=>{f['hospital_'+(k+1)]=dot(p)})});return f}
 function dsMailText(plan){return fillTemplate(templateBody('ds_mail'),dsMailFields(plan))}
-function renderDsMail(regenerate=false){
- const view=document.getElementById('dsMailView');if(!view||!dsMailMode)return;
- document.querySelectorAll('[data-ds-mail-team]').forEach(b=>b.classList.toggle('active',b.dataset.dsMailTeam===dsMailTeam));
- const plan=dsMailPlan(dsMailTeam),box=document.getElementById('dsMailSquads'),note=document.getElementById('dsMailNote'),text=document.getElementById('dsMailText');
- if(!plan.starters){box.innerHTML='<div class="train-empty">Add starters to '+(dsMailTeam==='a'?'Team A':'Team B')+' first. The message is built from that team’s starters and substitutes.</div>';note.textContent='';text.value='';dsMailEdited=false;return}
- const totals=plan.squads.map(s=>s.total).filter((t,i)=>plan.squads[i].players.length),spread=totals.length?Math.max(...totals)-Math.min(...totals):0;
- box.innerHTML=plan.squads.map(s=>'<div class="ds-mail-squad"><div class="ds-mail-squad-head"><strong>'+esc(s.title)+'</strong><span>'+compactTHP(s.total)+'</span></div>'+(s.hospitals&&s.pairs?s.pairs.map((pair,i)=>'<small>Hospital '+(i+1)+'</small>'+pair.map(p=>'<div><span>'+esc(p.name)+'</span><em>'+compactTHP(p.thp)+'</em></div>').join('')).join(''):s.players.map(p=>'<div><span>'+esc(p.name)+'</span><em>'+compactTHP(p.thp)+'</em></div>').join(''))+'</div>').join('');
- note.textContent=plan.starters+' starters in '+plan.squads.length+' squads · difference between strongest and weakest squad: '+compactTHP(spread)+(plan.missing.length?' · no THP for '+plan.missing.join(', ')+' (counted as an average player)':'')+' · '+plan.subs.length+' substitutes.';
- if(regenerate||!dsMailEdited){text.value=dsMailText(plan);dsMailEdited=false}
-}
-function setDsMailMode(on){
- dsMailMode=on;const view=document.getElementById('dsMailView'),tab=document.getElementById('dsMailTab');if(!view)return;view.hidden=!on;tab?.classList.toggle('active',on);
- if(on){dsSkipMode=false;document.getElementById('dsSkippedTab')?.classList.remove('active');document.querySelectorAll('[data-ds-team]').forEach(b=>b.classList.remove('active'));
-  const summary=document.querySelector('#desert-storm .desert-team-summary'),starters=document.querySelector('#dsStarters')?.closest('article'),subs=document.querySelector('#dsSubs')?.closest('article');
-  [summary,starters,subs,document.getElementById('dsSkippedView'),document.getElementById('dsPictureBtn')].forEach(e=>{if(e)e.hidden=true});renderDsMail()}
- else{const sm=document.querySelector('#desert-storm .desert-team-summary');if(sm)sm.hidden=false;renderDsSkip()}
-}
-(function setupDsMail(){
- const tabs=document.querySelector('#desert-storm .desert-team-tabs'),skip=document.getElementById('dsSkippedView');if(!tabs||!skip||document.getElementById('dsMailTab'))return;
- const tab=document.createElement('button');tab.className='train-tab';tab.id='dsMailTab';tab.textContent='Battle message';tabs.appendChild(tab);
- const v=document.createElement('div');v.id='dsMailView';v.hidden=true;
- v.innerHTML='<article class="panel"><div class="panel-head"><div><span class="eyebrow">BATTLE PLAN</span><h3>Desert Storm message</h3></div><div class="desert-team-tabs"><button class="train-tab active" data-ds-mail-team="a">Team A</button><button class="train-tab" data-ds-mail-team="b">Team B</button></div></div><p class="muted ds-mail-intro">Starters are split into the 5 squads with about the same total THP (Hospitals as two even pairs). Substitutes are listed separately. Change the roster on the Team A / Team B tabs, then come back here.</p><div id="dsMailSquads" class="ds-mail-squads"></div><p class="muted small" id="dsMailNote"></p></article><article class="panel"><div class="panel-head"><div><span class="eyebrow">MESSAGE</span><h3>Ready to send</h3></div><div class="member-actions"><button class="secondary" id="dsMailRegenBtn">Rebuild message</button><button class="primary" id="dsMailCopyBtn">Copy message</button></div></div><textarea id="dsMailText" class="train-email-text" spellcheck="false"></textarea><p class="muted small" id="dsMailCopyStatus"></p></article>';
- skip.after(v);
- tab.addEventListener('click',()=>{dsMailTeam=desertStormTeam;dsMailEdited=false;setDsMailMode(true)});
- document.getElementById('dsSkippedTab')?.addEventListener('click',()=>setDsMailMode(false));
- document.querySelectorAll('[data-ds-team]').forEach(b=>b.addEventListener('click',()=>setDsMailMode(false)));
- v.querySelectorAll('[data-ds-mail-team]').forEach(b=>b.addEventListener('click',()=>{dsMailTeam=b.dataset.dsMailTeam;renderDsMail(true)}));
- document.getElementById('dsMailText').addEventListener('input',()=>{dsMailEdited=true});
- document.getElementById('dsMailRegenBtn').addEventListener('click',()=>renderDsMail(true));
- document.getElementById('dsMailCopyBtn').addEventListener('click',async()=>{const box=document.getElementById('dsMailText'),st=document.getElementById('dsMailCopyStatus');if(!box.value)return;try{await navigator.clipboard.writeText(box.value)}catch{box.focus();box.select();document.execCommand('copy')}st.textContent='Copied to clipboard.';setTimeout(()=>{st.textContent=''},2500)});
- // keep the mail view in place when the roster re-renders (auto-refresh)
- const origSkip=renderDsSkip;renderDsSkip=function(){origSkip.apply(this,arguments);if(dsMailMode)setDsMailMode(true)};
- const origDs=renderDesertStorm;renderDesertStorm=function(){origDs.apply(this,arguments);if(dsMailMode)setDsMailMode(true)};
-})();
 
 // --- Member progress: pop-up per member + top list on the dashboard -----------
 // Data: public.member_progress_history (one point per member and day, saved by a
