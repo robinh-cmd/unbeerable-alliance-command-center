@@ -110,7 +110,6 @@
   const row=(n,i)=>({left:'#'+(i+1),main:n||'—',right:n?thp(n):''});
   return picture({title:name+' · Team '+side.toUpperCase(),sub:t.starters.filter(Boolean).length+' starters · '+t.subs.filter(Boolean).length+' substitutes',file:'8EER '+file+' team '+side.toUpperCase()+'.png',columns:[[{head:'Starters',rowH:42,rows:t.starters.map(row)}],[{head:'Substitutes',rowH:42,rows:t.subs.map(row)}]]});
  }
- window.stormImage=side=>make(()=>team('Desert Storm',desertStormData,side,'Desert Storm'))();
- $('csImageBtn').onclick=make(()=>team('Canyon Storm',canyonStormData,canyonStormTeam,'Canyon Storm'));
+ window.stormImage=(name,data,side)=>make(()=>team(name,data,side,name))();
  renderVersus();renderTrainWeek();
 })();
