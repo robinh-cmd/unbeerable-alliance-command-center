@@ -7,7 +7,7 @@
   if (!root) return;
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const S = { rounds: [], round: null, standings: [], days: [], unmatched: [], ignored: [], ignoredOk: false, messages: [], sync: null, filter: '', open: null, scores: {}, busy: false, error: '', allWeeks: false, allOut: false, rules: false };
+  const S = { rounds: [], round: null, standings: [], days: [], unmatched: [], ignored: [], ignoredOk: false, misread: new Set(), messages: [], sync: null, filter: '', open: null, scores: {}, busy: false, error: '', allWeeks: false, allOut: false, rules: false };
   const h = s => (typeof esc === 'function' ? esc(s) : String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`));
   const editor = () => typeof isEditor !== 'undefined' && isEditor;
   const get = p => api('/rest/v1/' + p);
@@ -141,9 +141,9 @@ ${open ? detail(p) : ''}`;
     }).join('');
     const ignoredNames = new Set(S.ignored.map(x => x.name_norm)), toFix = S.unmatched.filter(u => !ignoredNames.has(ignoreKey(u.raw_name)));
     const unmatched = editor() && (toFix.length || S.ignored.length) ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">${toFix.length ? 'TO FIX' : 'NEW PLAYERS'}</span><h3>${toFix.length ? 'Names the reader could not match' : 'Not in this round'}</h3></div></div>
-${toFix.length ? `<p class="muted small">Pick who it is, or “New player” if they joined after the round started. Your choice is remembered for the rest of the round.</p>` : ''}
+${toFix.length ? `<p class="muted small">Pick who it is, or “New player” if they joined after the round started. The name is remembered for the rest of the round. If the reader just got it wrong, tick “Only misread” before you pick the player.</p>` : ''}
 ${toFix.map(u => `<div class="cmp-unmatched"><span>${dt(u.day)} · #${u.rank} · <b>${h(u.raw_name || '(no name)')}</b> · ${full(u.points)}</span>
-<select data-link="${u.day}|${u.rank}" data-raw="${h(u.raw_name || '')}" aria-label="Who is ${h(u.raw_name || 'this')}?"><option value="">Who is it?</option>${S.ignoredOk && ignoreKey(u.raw_name) ? '<option value="new">New player, not in this round</option>' : ''}${[...list].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.player_id}">${h(p.name)}</option>`).join('')}</select></div>`).join('')}
+<div class="cmp-link"><label><input type="checkbox" data-misread="${u.day}|${u.rank}"${S.misread.has(u.day + '|' + u.rank) ? ' checked' : ''}>Only misread, don’t save this name</label><select data-link="${u.day}|${u.rank}" data-raw="${h(u.raw_name || '')}" aria-label="Who is ${h(u.raw_name || 'this')}?"><option value="">Who is it?</option>${S.ignoredOk && ignoreKey(u.raw_name) ? '<option value="new">New player, not in this round</option>' : ''}${[...list].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.player_id}">${h(p.name)}</option>`).join('')}</select></div></div>`).join('')}
 ${S.ignored.length ? `<div class="cmp-ignored">${toFix.length ? '<b>Not in this round</b>' : ''}<p class="muted small">New players. They don’t count in this round, and only R4s see this.</p>${S.ignored.map(x => `<span>${h(x.raw_name)}<button type="button" class="mini-btn" data-unignore="${h(x.name_norm)}" aria-label="Undo ${h(x.raw_name)}">Undo</button></span>`).join('')}</div>` : ''}</article>` : '';
     const tools = editor() ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">EDITORS</span><h3>Discord reader</h3></div><button type="button" class="secondary" id="cmpSyncNow">Read Discord now</button></div>
 <p class="muted small">Reads #reezor-contest every 5 minutes. Last run: ${ago(S.sync?.last_run)} · last success: ${ago(S.sync?.last_ok)}${S.sync?.last_error ? ` · <span class="bad">error: ${h(S.sync.last_error)}</span>` : ''}</p>
@@ -192,10 +192,11 @@ ${tools}</div>`;
   root.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'cmpRound') { S.round = S.rounds.find(r => r.id === +t.value); S.open = null; S.scores = {}; load(); }
+    if (t.dataset.misread) S.misread[t.checked ? 'add' : 'delete'](t.dataset.misread);
     if (t.dataset.link && t.value) {
       const [day, rank] = t.dataset.link.split('|'), raw = t.dataset.raw;
       if (t.value === 'new') { act(() => api('/rest/v1/contest_ignored', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ round_id: S.round.id, name_norm: ignoreKey(raw), raw_name: raw }) })); return; }
-      act(() => rpc('contest_link_name', { p_round: S.round.id, p_day: day, p_rank: +rank, p_player: +t.value, p_alias: norm(t.dataset.raw) }));
+      act(() => rpc('contest_link_name', { p_round: S.round.id, p_day: day, p_rank: +rank, p_player: +t.value, p_alias: S.misread.has(t.dataset.link) ? '' : norm(t.dataset.raw) }));
     }
   });
   root.addEventListener('click', e => {
