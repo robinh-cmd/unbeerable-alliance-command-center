@@ -15,7 +15,7 @@
   };
   const BOSS_DAILY = 2500, STEP_REWARD = 60, STEPS = 100;
   const STORE = 'unbeerable_crystal_calc_v1';
-  const DEFAULTS = { factory: 20, season: 7, hit: '', bossDays: 6, vsDays: 6, chest: 6, extra: '' };
+  const DEFAULTS = { factory: 25, season: 7, hit: '', bossDays: 6, vsDays: 6, chest: 6, extra: '' };
 
   const fmt = n => Math.round(n).toLocaleString('en-US');
   const opts = (from, to, label) => Array.from({ length: to - from + 1 }, (_, i) => `<option value="${from + i}">${label ? label(from + i) : from + i}</option>`).join('');

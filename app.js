@@ -171,7 +171,7 @@ async function loadRosterGrowth(){
  const powerEl=document.getElementById('dashboardPowerChange'),memberEl=document.getElementById('dashboardMemberChange'),trend=document.getElementById('dashboardGrowthTrend');
  if(!trend)return;
  try{
-  const data=await api('/rest/v1/roster_growth_history?select=recorded_at,source_modified_at,member_count,total_thp,total_kills&order=recorded_at.asc&limit=90');
+  const data=await api('/rest/v1/roster_growth_history?select=recorded_at,source_modified_at,member_count,total_thp,total_kills&order=recorded_at.desc&limit=90');data?.reverse();
   if(!data?.length)return;
   const first=data[0],last=data[data.length-1],prev=data.length>1?data[data.length-2]:null;
   const powerDelta=prev?Number(last.total_thp)-Number(prev.total_thp):0,memberDelta=prev?last.member_count-prev.member_count:0,killDelta=prev?Number(last.total_kills||0)-Number(prev.total_kills||0):0;
@@ -200,6 +200,7 @@ async function loadRosterSyncStatus(){
    root.classList.toggle('sync-ok',ok);root.classList.toggle('sync-error',!ok);
    pill.textContent=ok?'Synced':'Sync error';state.textContent=ok?'OK':'Error';rows.textContent=Number.isFinite(Number(x.row_count))?Number(x.row_count).toLocaleString():'—';
    time.textContent=x.last_synced_at?new Date(x.last_synced_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
+   const up=document.getElementById('strengthUpdated');if(up&&x.last_synced_at)up.textContent='Updated '+new Date(x.last_synced_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
    source.textContent=(x.source_name||'Game member list (lw_sync)')+' \u00b7 Google Drive file kept as backup';
    if(error){error.hidden=!x.error_message;error.textContent=x.error_message||''}
  }catch(e){
@@ -656,13 +657,14 @@ function setDsMailMode(on){
   const have=new Set(all.map(r=>r.member_id)),rest=activeMembers().filter(m=>m.id&&!have.has(m.id)).map(m=>({member_id:m.id,name:m.name,to:METRICS[metric].cur(m),gain:null})).sort((a,b)=>b.to-a.to);
   const full=[...all,...rest];
   if(!all.length){period.textContent='—';allBtn.hidden=true;list.innerHTML='<div class="train-empty">No '+METRICS[metric].label+' progress in this period yet. It fills in after the next sync.</div>';return}
-  const starts=all.map(r=>r.start_day).sort(),ends=all.map(r=>r.end_day).sort(),shown=showAll?full:all.slice(0,10),best=Math.max(1,all[0].gain),total=all.reduce((n,r)=>n+r.gain,0);
+  const starts=all.map(r=>r.start_day).sort(),ends=all.map(r=>r.end_day).sort(),shown=showAll?full:all.slice(0,5),best=Math.max(1,all[0].gain),total=all.reduce((n,r)=>n+r.gain,0);
   period.textContent=dayText(starts[0])+' → '+dayText(ends[ends.length-1]);
   const row=(r,i)=>{const nm=isEditor?'<button type="button" class="member-link" data-progress="id:'+esc(r.member_id)+'">'+esc(r.name)+'</button>':'<strong>'+esc(r.name)+'</strong>';
    if(r.gain===null)return '<li class="no-gain"><span class="top-progress-rank">–</span><span class="top-progress-name">'+(window.progressFace?.(r.member_id)||'')+nm+'</span><small>'+(r.to>0?esc(compactTHP(r.to))+' · no earlier measurement':'Not measured yet')+'</small><div class="top-progress-bar"></div><b class="flat">—</b></li>';
    return '<li><span class="top-progress-rank">'+(i+1)+'</span><span class="top-progress-name">'+(window.progressFace?.(r.member_id)||'')+nm+'</span><small>'+esc(compactTHP(r.from))+' → '+esc(compactTHP(r.to))+(r.gain?' · '+pct(r.from,r.to):'')+(r.start_day!==starts[0]?' · since '+esc(dayText(r.start_day)):'')+'</small><div class="top-progress-bar"><i style="width:'+(r.gain>0?Math.max(1,r.gain/best*100):0).toFixed(1)+'%"></i></div><b class="'+growthClass(r.gain)+'">'+(r.gain?signed(metric,r.gain):'0')+'</b></li>'};
-  list.innerHTML='<ol class="top-progress-list">'+shown.map(row).join('')+'</ol><p class="muted top-progress-note">Ranked by '+METRICS[metric].label+' gained. All measured members together: '+signed(metric,total)+'.</p>';
-  allBtn.hidden=full.length<=10;allBtn.textContent=showAll?'Show top 10':'Show all '+full.length+' members';allBtn.setAttribute('aria-expanded',String(showAll));
+  const asked=Number(daysEl.value),gapDays=Math.round((Date.now()-new Date(starts[0]+'T12:00:00'))/864e5);
+  list.innerHTML=(asked&&gapDays>asked+1?'<p class="progress-gap">There are no measurements from '+asked+' days ago yet, so this counts from '+dayText(starts[0])+'.</p>':'')+'<ol class="top-progress-list">'+shown.map(row).join('')+'</ol><p class="muted top-progress-note">Ranked by '+METRICS[metric].label+' gained. All measured members together: '+signed(metric,total)+'.</p>';
+  allBtn.hidden=full.length<=5;allBtn.textContent=showAll?'Show top 5':'Show all '+full.length+' members';allBtn.setAttribute('aria-expanded',String(showAll));
  }
  window.redrawProgress=renderTop;
  async function loadTop(){

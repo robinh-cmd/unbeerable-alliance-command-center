@@ -12,24 +12,37 @@
  function coming(){const out=[],now=Date.now();for(let n=-1;n<14;n++){const d=dayAt(n);for(const e of eventsForDate(d)){const at=moment(d,e.time);if(at+HOUR/2>now)out.push({e,d,n,at})}}return out.sort((a,b)=>a.at-b.at)}
  function trainsOf(d){const week=currentTrainRows(),i=(d.getDay()||7)-1,out=[];for(let t=1;t<=trainsInWeek(week);t++){const c=trainRow(week,'conductor',i,t),v=trainRow(week,'vip',i,t);if(c||v)out.push({time:trainTime(i,t),driver:c?.member_name||'—',vip:v?.member_name||'—',at:moment(d,trainTime(i,t))})}return out}
  function weekHtml(tag){const today=dayKey(allianceNow()),mon=mondayOf(0);return Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const key=dayKey(d),ev=eventsForDate(d);
-  return '<'+tag+' class="week-day'+(key===today?' today':'')+'"'+(tag==='button'?' type="button" data-day="'+key+'"':'')+'><span class="week-date">'+WD[d.getDay()]+' '+d.getDate()+(key===today?'<em>TODAY</em>':'')+'</span>'+(ev.length?ev.map(e=>'<span class="week-event"><b>'+esc(hourText(e.time))+'</b>'+esc(short(e))+'</span>').join(''):'<span class="week-free">Free time</span>')+'</'+tag+'>'}).join('')}
+  return '<'+tag+' class="week-day'+(key===today?' today':key<today?' past':'')+'"'+(tag==='button'?' type="button" data-day="'+key+'"':'')+'><span class="week-date">'+WD[d.getDay()]+' '+d.getDate()+(key===today?'<em>TODAY</em>':'')+'</span>'+(ev.length?ev.map(e=>'<span class="week-event"><b>'+esc(hourText(e.time))+'</b>'+esc(short(e))+'</span>').join(''):'<span class="week-free">Free time</span>')+'</'+tag+'>'}).join('')}
  const chip=(t,v,s,hot)=>'<div class="look-chip'+(hot?' hot':'')+'"><strong>'+esc(t)+'</strong>'+esc(v)+(s?'<em>'+esc(s)+'</em>':'')+'</div>';
  function isoWeek(d){const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));x.setUTCDate(x.getUTCDate()+4-(x.getUTCDay()||7));return Math.ceil(((x-Date.UTC(x.getUTCFullYear(),0,1))/864e5+1)/7)}
  window.renderOverview=function(){
   const today=allianceNow(),mon=mondayOf(0),sun=new Date(mon),next=coming(),first=next[0];sun.setDate(sun.getDate()+6);
   const m=d=>MONTHS[d.getMonth()].slice(0,3);$('weekPill').textContent='Week '+isoWeek(today)+' · '+mon.getDate()+' '+m(mon)+' – '+sun.getDate()+' '+m(sun);
-  put('nextUp',first?'<span class="look-label">'+(first.at<=Date.now()?'Now':'Next up')+'</span><strong>'+esc(eventTitle(first.e))+'</strong><span>'+when(first.n,first.d)+', '+eventTimes(first.e.time)+'</span><b>'+(first.at<=Date.now()?'started':wait(first.at-Date.now()))+'</b>':'<span class="look-label">Next up</span><span>No events planned in the next two weeks</span>');
-  let chips=chip(LONG[today.getDay()],today.getDate()+' '+MONTHS[today.getMonth()],'',true);
-  if(isEditor){const vs=vsStrategy(today);chips+=chip('VS this week',vs==='push'?'Push':vs==='save'?'Save':'Not set yet')}
-  const day=eventsForDate(today);chips+=day.length?day.map(e=>chip(short(e),eventTimes(e.time),'Today')).join(''):chip('No events today','Free time');
+  const head=(first?'<span class="look-label">'+(first.at<=Date.now()?'Now':'Next up')+'</span><strong>'+esc(eventTitle(first.e))+'</strong><span>'+when(first.n,first.d)+', '+eventTimes(first.e.time)+'</span><b>'+(first.at<=Date.now()?'started':wait(first.at-Date.now()))+'</b>':'<span class="look-label">Next up</span><span>No events planned in the next two weeks</span>');
+  let chips='<h2>'+dateText(today)+'</h2>';
+  if(isEditor){const vs=vsStrategy(today);chips+='<span>VS this week: '+(vs==='push'?'Push':vs==='save'?'Save':'not set yet')+'</span>'}
+  const line=(time,name,tag)=>'<li><span>'+esc(time)+'</span><strong>'+esc(name)+'</strong><em>'+esc(tag)+'</em></li>';
+  const now=Date.now();let rows=eventsForDate(today).filter(e=>!(first&&first.n===0&&e===first.e)).map(e=>{const at=moment(today,e.time);return line(eventTimes(e.time),short(e),at+HOUR/2<=now?'Done':at<=now?'Now':wait(at-now))}).join('');
   const todays=trainsOf(today),tr=todays.find(t=>t.at>Date.now()),tm=dayAt(1),next1=tr||(tm.getDay()!==1?trainsOf(tm)[0]:null);
-  if(next1)chips+=chip('Next train',(tr?'':'Tomorrow ')+eventTimes(next1.time),next1.driver+' drives');
-  const later=next.find(x=>x.n>0);if(later)chips+=chip(short(later.e),LONG[later.d.getDay()]+' '+eventTimes(later.e.time),later.n===1?'Tomorrow':'in '+later.n+' days');
+  
+  const later=next.find(x=>x.n>0);if(later&&later!==first)rows+=line(LONG[later.d.getDay()]+' '+eventTimes(later.e.time),short(later.e),later.n===1?'Tomorrow':'in '+later.n+' days');
+  put('nextUp',head+(rows?'<ul class="today-list">'+rows+'</ul>':''));
   put('dashboardChips',chips);put('dashboardWeek',weekHtml('div'));put('scheduleWeek',weekHtml('button'));
   $('todayTrainsDate').textContent=dateText(today);
-  put('todayTrains',todays.length?todays.map(t=>'<div class="train-card'+(t.at+HOUR<Date.now()?' gone':'')+'"><b>'+t.time+'<small>CET</small></b><div><strong>'+esc(t.driver)+'</strong><small>Driver</small></div><div><strong>'+esc(t.vip)+'</strong><small>VIP</small></div></div>').join(''):'<div class="train-empty">No trains are planned for today.</div>');
+  put('todayTrains',(todays.length?todays.map(t=>'<div class="train-card'+(t.at+HOUR<Date.now()?' gone':'')+'"><b>'+hourText(t.time)+' CET<small>'+(t.at+HOUR<Date.now()?'Left':hourText(t.time,-3)+' ST')+'</small></b><div><strong>'+esc(t.driver)+'</strong><small>Driver</small></div><div><strong>'+esc(t.vip)+'</strong><small>VIP</small></div></div>').join(''):'<div class="train-empty">'+(!trainsTried&&(cloudReady||document.body.classList.contains('loading'))?'Loading today’s trains…':trainListReady?'No trains are planned for today.':'The trains could not be loaded. Try again in a moment.')+'</div>')+(!tr&&next1&&trainsTried?'<p class="next-train">Next train: tomorrow '+eventTimes(next1.time)+', <b>'+esc(next1.driver)+'</b> drives</p>':''));$('weekMore').classList.toggle('none',!$('dashboardWeek').querySelector('.past'));
  };
- window.renderRings=function(c){const all=Math.max(1,c.tank+c.air+c.missile+c.unspecified);for(const [id,n] of [['ringTank',c.tank],['ringAir',c.air],['ringMissile',c.missile],['ringNone',c.unspecified]]){const e=$(id);e.setAttribute('stroke-dasharray',n/all*100+' 100');e.classList.toggle('zero',!n)}};
+ let trainsTried=false;const trainLoad=loadTrainData;loadTrainData=async function(){const r=await trainLoad.apply(this,arguments);if(cloudReady)trainsTried=true;renderOverview();return r};
+ // phone: the days that have passed are folded away
+ $('weekMore').onclick=e=>{const open=$('dashboardWeek').classList.toggle('all');e.currentTarget.setAttribute('aria-expanded',open);e.currentTarget.textContent=open?'Hide earlier days':'Show earlier this week'};
+ // phone menu: closes with Escape or a press beside it
+ const side=$('sidebar'),shade=$('menuShade'),menu=$('menuBtn');
+ new MutationObserver(()=>{const open=side.classList.contains('open');shade.hidden=!open;menu.setAttribute('aria-expanded',open)}).observe(side,{attributes:true,attributeFilter:['class']});
+ shade.onclick=()=>side.classList.remove('open');document.addEventListener('keydown',e=>{if(e.key==='Escape'&&side.classList.contains('open')){side.classList.remove('open');(menu.offsetParent?menu:bar.querySelector('[data-go=more]')).focus()}});
+ window.renderRings=function(c){for(const [id,n] of [['ringTank',c.tank],['ringAir',c.air],['ringMissile',c.missile],['ringNone',c.unspecified]]){const e=$(id);e.style.flexGrow=n;e.hidden=!n}$('dashboardUnspecifiedCount').parentElement.hidden=!c.unspecified};
+ // phone: the menu bar at the bottom; More opens the full menu
+ const bar=$('tabbar');
+ function markTab(){const here=document.querySelector('.page.active')?.id,own=bar.querySelector('[data-go="'+here+'"]');bar.querySelectorAll('button').forEach(b=>{const on=b===(own||bar.querySelector('[data-go=more]'));b.classList.toggle('on',on);if(on&&own)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+ bar.onclick=e=>{const go=e.target.closest('[data-go]')?.dataset.go;if(!go)return;if(go==='more')$('sidebar').classList.toggle('open');else showPage(go)};
 
  // pictures: saved by the syncs in member_pictures; everyone can see them, except the ones marked hidden ---------------------
  // kept in this browser (IndexedDB), so they show at once next time; only new or changed ones are downloaded
@@ -88,6 +101,7 @@
  const growth=$('topProgressPanel'),home=document.createComment('growth list');growth.before(home);
  function followGrowth(){const what=by==='thp'?'THP':'kills';$('growthHint').textContent='Who gained the most '+what;$('strongHint').textContent='Who has the most '+what;const b=growth.querySelector('[data-progress-metric="'+by+'"]');if(!b.classList.contains('active'))b.click()}
  const page=showPage;showPage=function(id){const r=page.apply(this,arguments);if($('ranking').classList.contains('active')){$('growthSlot').append(growth);if(growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click();followGrowth()}else if(growth.parentElement!==home.parentElement){home.after(growth);if(!growth.classList.contains('folded'))growth.querySelector('.fold-btn')?.click()}return r};
+ {const go=showPage;showPage=function(){const r=go.apply(this,arguments);markTab();return r};markTab()}
  navItems.forEach(n=>n.onclick=()=>showPage(n.dataset.page));if($('ranking').classList.contains('active'))showPage('ranking');
  $('rankAll').onclick=()=>{showAll=!showAll;drawRanking();if(!showAll)$('ranking').scrollIntoView({block:'start'})};
  // picture and Edit button in the progress pop-up
@@ -103,4 +117,6 @@
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
  const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadFaces();renderOverview();drawRanking();menuOrder();if(!isEditor)land();return r};
  renderOverview();renderMembers();setInterval(renderOverview,20000);
+ // show the page in one go when everything is in (at most 4 seconds), so nothing jumps while it loads
+ const t0=Date.now(),boot=setInterval(()=>{const here=document.querySelector('.page.active')?.id,all=cloudReady&&trainsTried&&scheduleReady&&!/Loading/.test($('topProgressList').textContent);if(all||!['dashboard','ranking'].includes(here)||(!cloudReady&&!document.body.classList.contains('loading'))||Date.now()-t0>4000){clearInterval(boot);document.body.classList.remove('booting')}},60);
 })();
