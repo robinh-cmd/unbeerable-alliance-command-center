@@ -41,7 +41,7 @@
  window.renderRings=function(c){for(const [id,n] of [['ringTank',c.tank],['ringAir',c.air],['ringMissile',c.missile],['ringNone',c.unspecified]]){const e=$(id);e.style.flexGrow=n;e.hidden=!n}$('dashboardUnspecifiedCount').parentElement.hidden=!c.unspecified};
  // phone: the menu bar at the bottom; More opens the full menu
  const bar=$('tabbar');
- function markTab(){const here=document.querySelector('.page.active')?.id,own=bar.querySelector('[data-go="'+here+'"]');bar.querySelectorAll('button').forEach(b=>{const on=b===(own||bar.querySelector('[data-go=more]'));b.classList.toggle('on',on);if(on&&own)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+ function markTab(){const here=document.querySelector('.page.active')?.id,own=bar.querySelector('[data-go="'+here+'"]:not([data-for="'+(isEditor?'guest':'r4')+'"])');bar.querySelectorAll('button').forEach(b=>{const on=b===(own||bar.querySelector('[data-go=more]'));b.classList.toggle('on',on);if(on&&own)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
  bar.onclick=e=>{const go=e.target.closest('[data-go]')?.dataset.go;if(!go)return;if(go==='more')$('sidebar').classList.toggle('open');else showPage(go)};
 
  // pictures: saved by the syncs in member_pictures; everyone can see them, except the ones marked hidden ---------------------
@@ -115,8 +115,8 @@
  function land(){if(landed)return;landed=true;routing=true;try{showPage('ranking')}finally{routing=false}history.replaceState(null,'','#ranking')}
  {const s=readSession(SESSION_KEY);if(!s||s.user?.is_anonymous){menuOrder();land()}}
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
- const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadFaces();renderOverview();drawRanking();menuOrder();if(!isEditor)land();return r};
+ const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadFaces();renderOverview();drawRanking();menuOrder();markTab();if(!isEditor)land();return r};
  renderOverview();renderMembers();setInterval(renderOverview,20000);
  // show the page in one go when everything is in (at most 4 seconds), so nothing jumps while it loads
- const t0=Date.now(),boot=setInterval(()=>{const here=document.querySelector('.page.active')?.id,all=cloudReady&&trainsTried&&scheduleReady&&!/Loading/.test($('topProgressList').textContent);if(all||!['dashboard','ranking'].includes(here)||(!cloudReady&&!document.body.classList.contains('loading'))||Date.now()-t0>4000){clearInterval(boot);document.body.classList.remove('booting')}},60);
+ const t0=Date.now(),boot=setInterval(()=>{const here=document.querySelector('.page.active')?.id,all=cloudReady&&trainsTried&&scheduleReady&&!/Loading/.test($('topProgressList').textContent);if(all||!['dashboard','ranking','members'].includes(here)||(!cloudReady&&!document.body.classList.contains('loading'))||Date.now()-t0>4000){clearInterval(boot);document.body.classList.remove('booting')}},60);
 })();
