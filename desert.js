@@ -6,7 +6,7 @@
 function stormPage(o){
  const P=o.p,$=id=>document.getElementById(id),page=$(o.page),D=o.data;
  const KINDS=[['starters','Starters',20,'starter'],['subs','Substitutes',10,'substitute']],T=['a','b'],low=n=>String(n).toLocaleLowerCase(),NAME={a:'Team A',b:'Team B'};
- let tab='teams',open=null,game=null,gameOk=false,history=[],find='',mailEdited={};
+ let tab='teams',open=null,game=null,gameOk=false,history=[],posts=null,find='',mailEdited={};
  const put=(id,html)=>{const e=$(id);if(e&&e._html!==html){e._html=html;e.innerHTML=html}};
  const power=(t,n)=>parseTHP(D()[t].thp?.[n])||parseTHP(desertMember(n)?.power);
  const list=(t,k)=>D()[t][k].filter(Boolean),all=t=>[...list(t,'starters'),...list(t,'subs')];
@@ -72,7 +72,7 @@ function stormPage(o){
   if(!isEditor)return'';if(o.paused())return '<div class="ds-note"><p><strong>'+o.name+' is paused in the game</strong><span>Members can’t see this page now. You can already prepare teams here. When the event is back, we connect it to the game like Desert Storm.</span></p>'+(some?'<div>'+btn('empty','Start with empty teams')+'</div>':'')+'</div>';
   if(some&&d.event!==cur){const n=game?.event_date===cur?game.players.filter(p=>p.apply).length:0;
    return '<div class="ds-note"><p><strong>'+(d.event?'These are the teams of '+date(d.event):'These teams have no date')+'</strong><span>Next: '+date(cur)+'. '+(n?n+' members have signed up so far.':o.game?'No sign-ups read yet.':'')+'</span></p><div>'+(n?btn('suggest','Suggest teams for '+date(cur),'primary'):'')+btn('empty','Start with empty teams')+'</div></div>'}
-  return (d.draft?'<div class="ds-note"><p><strong>Only R4s can see these teams</strong><span>Members see them when you press the button, or when the game has the same teams.</span></p><div>'+btn('show','Show to members','primary')+'</div></div>':'')+difference();
+  return (d.draft?'<div class="ds-note"><p><strong>Only R4s can see these teams</strong><span>Members see them when you press the button, or when the game has the same teams.'+(o.plan?' The automatic Discord post waits for that too.':'')+'</span></p><div>'+btn('show','Show to members','primary')+'</div></div>':'')+difference();
  }
  function drawFind(){
   const r=find.length>1?T.flatMap(t=>KINDS.flatMap(([k,,,word])=>list(t,k).filter(mark).map(n=>({t,k,n,word})))):[];
@@ -87,7 +87,15 @@ function stormPage(o){
   put(P+'Plan','<div class="ds-squads">'+plan.squads.map((s,i)=>'<section class="ds-squad"><h4>'+esc(s.short)+'<span>'+s.players.length+' · '+compactTHP(s.total)+'</span></h4><p>'+esc(s.job)+'</p>'+(s.pairs?s.pairs.map((x,k)=>'<h5>Hospital '+(k+1)+'</h5><ol>'+x.map(p=>line(p,i)).join('')+'</ol>').join(''):'<ol>'+s.players.map(p=>line(p,i)).join('')+'</ol>')+'</section>').join('')
    +'<section class="ds-squad"><h4>Substitutes<span>'+plan.subs.length+'</span></h4><p>Ready to replace a starter or help where needed.</p><ol>'+plan.subs.map(n=>'<li class="ds-row'+(mark(n)?' found':'')+'"><div><strong>'+esc(n)+'</strong><b>'+thp(t,n)+'</b></div></li>').join('')+'</ol></section></div>'
    +(isEditor?'<p class="ds-hint">'+(own?'You made these squads. '+btn('balance','Balance by THP again'):'The squads are balanced by THP. Press a name to move somebody.')+(plan.missing.length?' No THP for '+esc(plan.missing.join(', '))+': counted as an average player.':'')+'</p>':''));
-  $(P+'Message').hidden=!isEditor;if(isEditor&&!mailEdited[t]){const v=dsMailText(plan);if($(P+'MailText').value!==v)$(P+'MailText').value=v}
+  $(P+'Message').hidden=!isEditor;if(isEditor)put(P+'Auto',autoText(t));if(isEditor&&!mailEdited[t]){const v=dsMailText(plan);if($(P+'MailText').value!==v)$(P+'MailText').value=v}
+ }
+
+ // what Discord gets by itself: 3 hours before the battle (supabase-storm-auto.sql)
+ function autoText(t){
+  const day=D().event;if(!posts||!posts.on||!posts.auto||!posts.ready||!day)return posts&&posts.ready&&(!posts.on||!posts.auto)?'The automatic Discord post is off. You can turn it on in Settings.':'';
+  const last=posts.last?.[P+':'+day+':'+t],cet=ms=>new Date(ms+36e5).toLocaleString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' CET';if(last)return 'Posted in the Strategy channel on '+cet(Date.parse(last))+'.';
+  const k=o.kind(t),e=eventsForDate(new Date(day+'T12:00:00')).find(e=>e.kind===k);if(!e)return '';const [h,m]=e.time.split(':').map(Number),start=Date.parse(day+'T00:00:00Z')+((h-1)*60+m)*6e4;if(Date.now()>=start)return '';
+  return 'Goes to the Strategy channel by itself on '+cet(start-posts.auto*36e5)+(D().draft?', but only if you have pressed Show to members.':'.');
  }
 
  // ---- sign-ups (R4s) -------------------------------------------------------------------------
@@ -107,7 +115,7 @@ function stormPage(o){
  // ---- Discord: an R4 posts one team, after seeing the text ----------------------------------
  function discord(t){
   const day=D().event||thisEvent(),when=[date(day),time(t,day)].filter(Boolean).join(', '),plain=x=>String(x).replace(/[_~`|]/g,'\\$&'),names=(k)=>list(t,k).map((n,i)=>(i+1)+'. '+plain(n).replace(/\*/g,'\\*')).join('\n');
-  let text='';if(o.plan){const plan=dsMailPlan(t);if(plan.starters)text=plain(mailEdited[t]?$(P+'MailText').value:dsMailText(plan))}else if(all(t).length)text='**Starters**\n'+(names('starters')||'—')+'\n\n**Substitutes**\n'+(names('subs')||'—');
+  let text='';if(o.plan){const plan=dsMailPlan(t);if(plan.starters)text=dsDiscordText(plan)}else if(all(t).length)text='**Starters**\n'+(names('starters')||'—')+'\n\n**Substitutes**\n'+(names('subs')||'—');
   stormPost({storm:P,team:t,day,title:(P==='ds'?'🌪️':'🏜️')+' **'+o.name+' · '+NAME[t]+'** · '+when,text,name:o.name+' · '+NAME[t],draft:!!D().draft});
  }
 
@@ -154,6 +162,7 @@ function stormPage(o){
  let asked=0;async function loadGame(force){
   if(!o.game||!cloudReady||!isEditor||(!force&&Date.now()-asked<6e4))return;asked=Date.now();
   try{const [g,h]=await Promise.all([api('/rest/v1/'+o.game.table+'?select=event_date,players,seen_at&order=event_date.desc&limit=1'),api('/rest/v1/'+o.game.left+'?select=event_date,skipped_members&order=event_date.desc&limit=20')]);game=g?.[0]||null;if(game)game.players=(game.players||[]).map(p=>({...p,name:members.find(m=>m.id===p.id)?.name||p.name}));history=h||[];gameOk=true}catch(e){console.warn(o.name+': sign-ups not loaded',e);gameOk=false}
+  if(o.plan)try{posts=await api('/rest/v1/rpc/storm_posts',{method:'POST',body:'{}'})}catch(e){console.warn('Discord posts not loaded',e)}
   if(!page.querySelector('.ds-edit'))render();
  }
  const show=showPage;showPage=function(id){const r=show.apply(this,arguments);if(id===o.page){loadGame();render()}return r};
