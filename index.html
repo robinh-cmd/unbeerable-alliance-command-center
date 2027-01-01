@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-01.45"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-01.46"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="logo-192.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><link rel="preconnect" href="https://dznwbouaslgmdzfjglcm.supabase.co" crossorigin><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body class="viewer connecting loading booting">
@@ -97,10 +97,10 @@
 <div class="rotation-totals" id="rotationTotals"></div>
 <p class="muted small rotation-note" id="rotationRange"></p>
 </article>
-<article class="panel"><div class="panel-head"><div><span class="eyebrow">SECRET TASKS</span><h3>Shiny Secret Tasks</h3></div><span class="pill">July–December 2026</span></div>
-<p class="muted">Shiny Tasks 6-Month Rotation Schedule · July–December 2026 · Servers 677–804. Each date is shown in its assigned Group A, B, or C rotation color.</p>
+<article class="panel"><div class="panel-head"><div><span class="eyebrow">SECRET TASKS</span><h3>Shiny Secret Tasks</h3></div><span class="pill" id="shinyPeriod"></span></div>
+<p class="muted">Servers 677–804. Each day has the color of the group with shiny tasks that day. Today has a white frame.</p>
 <div class="shiny-calendar" id="shinyCalendar"></div>
-<div class="shiny-legend"><div><span class="shiny-dot blue"></span><strong>Group A · Cycle 0</strong><small>Blue days · 43 servers</small></div><div><span class="shiny-dot green"></span><strong>Group B · Cycle 1</strong><small>Green days · 37 servers</small></div><div><span class="shiny-dot yellow"></span><strong>Group C · Cycle 2</strong><small>Yellow days · 48 servers</small></div></div>
+<div class="shiny-legend"><div><span class="shiny-dot blue"></span><strong>Group A</strong><small>Blue days · 43 servers</small></div><div><span class="shiny-dot green"></span><strong>Group B</strong><small>Green days · 39 servers</small></div><div><span class="shiny-dot yellow"></span><strong>Group C</strong><small>Yellow days · 46 servers · our server 681</small></div></div>
 </article>
 </div></section>
 <section class="page" id="train"><div class="section-intro"><div><span class="eyebrow accent">ALLIANCE TRAIN</span><h2>Train Rotation</h2><p>Who drives and who is VIP. Both lists go in order, so everyone gets a turn.</p></div><div class="member-actions"><button class="secondary" id="trainRefreshBtn">Refresh</button><button class="secondary" id="undoTrainWeekBtn">Undo coming week</button><button class="primary" id="generateTrainWeekBtn">Generate coming week</button></div></div>
