@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-01.60"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-01.61"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="logo-192.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><link rel="preconnect" href="https://dznwbouaslgmdzfjglcm.supabase.co" crossorigin><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body class="viewer connecting loading booting">
@@ -32,6 +32,7 @@
 <div class="look-chips" id="dashboardChips"></div>
 <div class="today-grid"><section class="next-up" id="nextUp" aria-label="Next up"></section>
 <div class="today-trains"><div class="look-head"><h2>Today’s trains</h2><span id="todayTrainsDate" hidden></span></div><div class="train-cards" id="todayTrains"></div></div></div>
+<div id="dashboardVersus" hidden><div class="look-head"><h2>Versus Duel</h2><span id="dashboardVersusWeek"></span><button type="button" class="mini-btn r4-only" id="dashboardVersusOpen">Open</button></div><div class="vs-card" id="dashboardVersusMatch"></div></div>
 <div class="look-head"><h2>This week</h2><span>Times in CET</span></div><div class="week-strip" id="dashboardWeek"></div><button type="button" class="secondary week-more" id="weekMore" aria-expanded="false" aria-controls="dashboardWeek">Show earlier this week</button>
 <div id="lastWeek" hidden><div class="look-head"><h2>Last week</h2><span id="lastWeekDates"></span></div><div class="last-week" id="lastWeekTiles"></div></div>
 <div id="strengthBox"><div class="look-head"><h2>Alliance strength</h2><span id="strengthUpdated"></span></div><div class="metric-grid dashboard-top-grid strength"><article class="metric"><span>Total Power</span><strong id="dashboardTotalPower">0</strong><small id="dashboardTotalPowerSource">No THP data</small><div class="metric-change" id="dashboardPowerChange">No earlier sync</div></article><article class="metric"><span>Members</span><strong id="dashboardMemberCount">0/100</strong><small id="dashboardMemberSlots">100 open positions</small><div class="metric-change" id="dashboardMemberChange">No earlier sync</div></article><article class="metric"><span>Total Kills</span><strong id="dashboardTotalKills">0</strong><small id="dashboardTotalKillsSource">No kill data</small><div class="metric-change" id="dashboardKillsChange">No earlier sync</div></article></div></div>

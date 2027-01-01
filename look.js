@@ -137,6 +137,7 @@
  };
  // visitors: Ranking is first in the menu and the page they arrive on; R4s keep Dashboard first
  const nav=document.querySelector('.nav'),item=id=>nav.querySelector('[data-page="'+id+'"]');let landed=!!location.hash;
+ $('dashboardVersusOpen').onclick=()=>showPage('vs');
  // Alliance strength: on the dashboard for R4s, on top of Ranking for visitors
  const strength=$('strengthBox'),strengthHome=document.createComment('alliance strength');strength.before(strengthHome);
  function menuOrder(){if(isEditor){item('members').after(item('ranking'));strengthHome.after(strength)}else{nav.prepend(item('ranking'));$('ranking').prepend(strength)}}

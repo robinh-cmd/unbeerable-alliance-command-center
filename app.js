@@ -58,17 +58,15 @@ function buildVersusPairings(week){
  })
 }
 function versusRecord(i){const p=fullPath(i);return{w:[...p].filter(x=>x==='W').length,l:[...p].filter(x=>x==='L').length,path:p}}
+// Dashboard, for everyone: who we play this week. Push or save is R4 only, so it is not in here.
 function renderDashboardVersus(){
- const el=document.getElementById('dashboardVersusOpponent'),badge=document.getElementById('dashboardVersusWeek');if(!el||!badge)return;
- const idx=versusData.teams.findIndex(t=>(t.name||'').trim().toUpperCase()==='8EER');
- if(idx<0){badge.textContent='Week —';el.innerHTML='<div class="train-empty">8EER is not in the active Versus tournament.</div>';return}
- let week=1;
- for(let w=1;w<=VERSUS_WEEKS;w++){if(!resultFor(idx,w)){week=w;break}week=Math.min(w+1,VERSUS_WEEKS)}
- const pair=versusPairings(week).find(p=>p.a===idx||p.b===idx);
- badge.textContent='Week '+week;
- if(!pair){el.innerHTML='<div class="train-empty">Complete the previous week to generate 8EER’s next opponent.</div>';return}
- const oi=pair.a===idx?pair.b:pair.a,me=versusData.teams[idx],opp=versusData.teams[oi],rec=versusRecord(idx),orec=versusRecord(oi),done=!!resultFor(idx,week);
- el.innerHTML='<div class="versus-dashboard-match"><div class="versus-dashboard-team home"><small>YOUR ALLIANCE</small><strong>8EER</strong><span>'+esc(me.power||'Power —')+'</span><div class="versus-dashboard-record">'+rec.w+'-'+rec.l+' <b>'+esc(rec.path||'Opening')+'</b></div></div><div class="versus-dashboard-vs"><span>VS</span><small>'+(done?'Week complete':'Current matchup')+'</small></div><div class="versus-dashboard-team"><small>OPPONENT</small><strong>'+esc(opp.name||('Alliance '+(oi+1)))+'</strong><span>'+esc(opp.power||'Power —')+'</span><div class="versus-dashboard-record">'+orec.w+'-'+orec.l+' <b>'+esc(orec.path||'Opening')+'</b></div><em>'+esc(opp.nationality||'Region —')+'</em></div></div>'
+ const box=document.getElementById('dashboardVersus'),el=document.getElementById('dashboardVersusMatch');if(!box||!el)return;
+ const i=versusData.teams.findIndex(t=>(t.name||'').trim().toUpperCase()==='8EER'),week=versusNow(),p=versusCloudLoaded&&i>=0&&versusPairings(week).find(p=>p.a===i||p.b===i);
+ box.hidden=!p;if(!p)return;
+ const oi=p.a===i?p.b:p.a,us=versusData.teams[i],them=versusData.teams[oi],a=parseVersusPower(us.power),b=parseVersusPower(them.power),done=resultFor(i,week);
+ const side=(t,n,info)=>{const r=versusRecord(n);return '<div class="vs-side"><strong>'+esc(t.name||'?')+'</strong><b>'+(parseVersusPower(t.power)?compactVersusPower(parseVersusPower(t.power)):'Power not known')+'</b><small>'+(r.w+r.l?r.w+' won, '+r.l+' lost':'No results yet')+(info?' · '+esc(info):'')+'</small></div>'};
+ document.getElementById('dashboardVersusWeek').textContent='Week '+week+' of '+VERSUS_WEEKS;
+ el.innerHTML=side(us,i,'')+'<div class="vs-mid">'+(done==='W'?'Won':done==='L'?'Lost':'VS')+'</div>'+side(them,oi,them.nationality)+(a&&b?'<div class="vs-bar" role="img" aria-label="Alliance power: 8EER '+compactVersusPower(a)+', '+esc(them.name)+' '+compactVersusPower(b)+'"><i style="width:'+(a/(a+b)*100).toFixed(1)+'%"></i></div>':'');
 }
 function parseVersusPower(v){
  const raw=String(v||'').trim().toUpperCase().replace(/\s/g,'');if(!raw)return 0;
