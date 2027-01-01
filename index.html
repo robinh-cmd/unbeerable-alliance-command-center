@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-01.51"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#080e1a"><meta name="app-version" content="2027-01-01.53"><meta name="description" content="8EER: UnBEERable alliance tracking dashboard."><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="logo-192.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><link rel="preconnect" href="https://dznwbouaslgmdzfjglcm.supabase.co" crossorigin><link rel="stylesheet" href="styles.css">
 <title>8EER: UnBEERable — Alliance Command Center</title>
 </head><body class="viewer connecting loading booting">
@@ -10,18 +10,22 @@
 <aside class="sidebar" id="sidebar"><div class="brand"><img class="brand-logo" src="logo-192.png" alt="" width="52" height="52"><div><strong>8EER</strong><span>UnBEERable · #681</span></div></div>
 <nav class="nav">
 <button class="nav-item active" data-page="dashboard">Dashboard</button>
-<button class="nav-item" data-page="ranking">Ranking</button>
 <button class="nav-item" data-page="competition">Competition</button>
-<button class="nav-item" data-page="crystals">Crystal Calculator</button>
-<a class="nav-link" id="libraryLink" href="https://8eer-library.pages.dev/" target="_blank" rel="noopener noreferrer">Library<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
-<button class="nav-item" data-page="members">Members</button>
+<div class="nav-group" data-group="r4"><button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-r4">R4 Management<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-sub" id="nav-r4">
 <button class="nav-item" data-page="todays-schedule">Today’s Schedule</button>
 <button class="nav-item" data-page="train">Train</button>
 <button class="nav-item" data-page="vs">Versus Duel</button>
 <button class="nav-item" data-page="desert-storm">Desert Storm</button>
 <button class="nav-item" data-page="canyon-storm">Canyon Storm</button>
+</div></div>
+<div class="nav-group" data-group="players"><button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-players">Players<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-sub" id="nav-players">
+<button class="nav-item" data-page="members">Members</button>
+<button class="nav-item" data-page="ranking">Ranking</button>
 <button class="nav-item" data-page="transfer">Transfer Planning</button>
+</div></div>
+<button class="nav-item" data-page="crystals">Crystal Calculator</button>
 <button class="nav-item" data-page="settings">Settings</button>
+<a class="nav-link" id="libraryLink" href="https://8eer-library.pages.dev/" target="_blank" rel="noopener noreferrer">Library<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
 </nav><div class="sidebar-footer"><div class="season-chip">Server 681</div><div class="muted small">Alliance Command Center</div></div></aside>
 <div class="menu-shade" id="menuShade" hidden></div><main class="main"><div id="appNotice" class="app-notice" hidden></div><header class="topbar"><button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">☰</button><div><h1 id="pageTitle">Dashboard</h1></div><span class="week-pill" id="weekPill"></span><div class="top-actions"><div class="status" id="cloudStatus"><span></span> Connecting…</div><div class="avatar">R5</div></div></header>
 <section class="page active" id="dashboard">

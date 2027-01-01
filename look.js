@@ -41,7 +41,13 @@
  window.renderRings=function(c){for(const [id,n] of [['ringTank',c.tank],['ringAir',c.air],['ringMissile',c.missile],['ringNone',c.unspecified]]){const e=$(id);e.style.flexGrow=n;e.hidden=!n}$('dashboardUnspecifiedCount').parentElement.hidden=!c.unspecified};
  // phone: the menu bar at the bottom; More opens the full menu
  const bar=$('tabbar');
- function markTab(){const here=document.querySelector('.page.active')?.id,own=bar.querySelector('[data-go="'+here+'"]:not([data-for="'+(isEditor?'guest':'r4')+'"])');bar.querySelectorAll('button').forEach(b=>{const on=b===(own||bar.querySelector('[data-go=more]'));b.classList.toggle('on',on);if(on&&own)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+ function markTab(){markGroup();const here=document.querySelector('.page.active')?.id,own=bar.querySelector('[data-go="'+here+'"]:not([data-for="'+(isEditor?'guest':'r4')+'"])');bar.querySelectorAll('button').forEach(b=>{const on=b===(own||bar.querySelector('[data-go=more]'));b.classList.toggle('on',on);if(on&&own)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+ // menu groups (R4s only; visitors see the pages without groups). Open groups are remembered on this device.
+ const groups=[...document.querySelectorAll('.nav-group')];let openGroups=['r4'];
+ try{const x=JSON.parse(localStorage.getItem('unbeerable_menu_groups'));if(Array.isArray(x))openGroups=x}catch{}
+ function setGroup(g,open){const k=g.dataset.group;g.classList.toggle('open',open);g.querySelector('.nav-group-btn').setAttribute('aria-expanded',open);openGroups=openGroups.filter(x=>x!==k).concat(open?k:[])}
+ for(const g of groups){setGroup(g,openGroups.includes(g.dataset.group));g.querySelector('.nav-group-btn').onclick=()=>{setGroup(g,!g.classList.contains('open'));try{localStorage.setItem('unbeerable_menu_groups',JSON.stringify(openGroups))}catch{}}}
+ let groupPage='';function markGroup(){const here=document.querySelector('.page.active')?.id;for(const g of groups){const has=!!g.querySelector('[data-page="'+here+'"]');g.classList.toggle('here',has);if(has&&here!==groupPage)setGroup(g,true)}groupPage=here}
  bar.onclick=e=>{const go=e.target.closest('[data-go]')?.dataset.go;if(!go)return;if(go==='more')$('sidebar').classList.toggle('open');else showPage(go)};
 
  // pictures: saved by the syncs in member_pictures; everyone can see them, except the ones marked hidden ---------------------
@@ -111,7 +117,7 @@
  };
  // visitors: Ranking is first in the menu and the page they arrive on; R4s keep Dashboard first
  const nav=document.querySelector('.nav'),item=id=>nav.querySelector('[data-page="'+id+'"]');let landed=!!location.hash;
- function menuOrder(){if(isEditor)item('dashboard').after(item('ranking'));else nav.prepend(item('ranking'))}
+ function menuOrder(){if(isEditor)item('members').after(item('ranking'));else nav.prepend(item('ranking'))}
  function land(){if(landed)return;landed=true;routing=true;try{showPage('ranking')}finally{routing=false}history.replaceState(null,'','#ranking')}
  {const s=readSession(SESSION_KEY);if(!s||s.user?.is_anonymous){menuOrder();land()}}
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
