@@ -58,7 +58,9 @@ function buildVersusPairings(week){
  })
 }
 function versusRecord(i){const p=fullPath(i);return{w:[...p].filter(x=>x==='W').length,l:[...p].filter(x=>x==='L').length,path:p}}
-// Dashboard, for everyone: who we play this week. Push or save is R4 only, so it is not in here.
+// "This week: Save" or "Today: Push, max 10M". Not on Sunday (no VS) and not before the choices are loaded (the automatic answer could be the opposite), and visitors see it only when it is known.
+function vsPlanHtml(){const d=allianceNow();if(!choicesLoaded||!d.getDay()||(!isEditor&&!vsDay(d)&&!vsStrategy(d)))return '';const [when,what]=vsShort(d).replace('VS today','Today').replace('VS this week','This week').split(': ');return '<p class="vs-plan">'+esc(when)+': <strong>'+esc(what)+'</strong></p>'}
+// Dashboard, for everyone: who we play this week, and push or save as in the daily schedule.
 function renderDashboardVersus(){
  const box=document.getElementById('dashboardVersus'),el=document.getElementById('dashboardVersusMatch');if(!box||!el)return;
  const i=versusData.teams.findIndex(t=>(t.name||'').trim().toUpperCase()==='8EER'),week=versusNow(),p=versusCloudLoaded&&i>=0&&versusPairings(week).find(p=>p.a===i||p.b===i);
@@ -66,7 +68,7 @@ function renderDashboardVersus(){
  const oi=p.a===i?p.b:p.a,us=versusData.teams[i],them=versusData.teams[oi],a=parseVersusPower(us.power),b=parseVersusPower(them.power),done=resultFor(i,week);
  const side=(t,n,info)=>{const r=versusRecord(n);return '<div class="vs-side"><strong>'+esc(t.name||'?')+'</strong><b>'+(parseVersusPower(t.power)?compactVersusPower(parseVersusPower(t.power)):'Power not known')+'</b><small>'+(r.w+r.l?r.w+' won, '+r.l+' lost':'No results yet')+(info?' · '+esc(info):'')+'</small></div>'};
  document.getElementById('dashboardVersusWeek').textContent='Week '+week+' of '+VERSUS_WEEKS;
- el.innerHTML=side(us,i,'')+'<div class="vs-mid">'+(done==='W'?'Won':done==='L'?'Lost':'VS')+'</div>'+side(them,oi,them.nationality)+(a&&b?'<div class="vs-bar" role="img" aria-label="Alliance power: 8EER '+compactVersusPower(a)+', '+esc(them.name)+' '+compactVersusPower(b)+'"><i style="width:'+(a/(a+b)*100).toFixed(1)+'%"></i></div>':'');
+ el.innerHTML=side(us,i,'')+'<div class="vs-mid">'+(done==='W'?'Won':done==='L'?'Lost':'VS')+'</div>'+side(them,oi,them.nationality)+(a&&b?'<div class="vs-bar" role="img" aria-label="Alliance power: 8EER '+compactVersusPower(a)+', '+esc(them.name)+' '+compactVersusPower(b)+'"><i style="width:'+(a/(a+b)*100).toFixed(1)+'%"></i></div>':'')+vsPlanHtml();
 }
 function parseVersusPower(v){
  const raw=String(v||'').trim().toUpperCase().replace(/\s/g,'');if(!raw)return 0;
@@ -433,7 +435,7 @@ function automaticVsStrategy(){
 // saved in public.daily_choices: reminders per day, VS strategy ("vs") on the Monday of its week.
 // Discord (discord_notify.daily_text) uses the same rules.
 const REMINDERS={ds:{title:'Desert Storm',line:'Register to DS',info:'Automatic Monday – Wednesday',auto:d=>[1,2,3].includes(d.getDay())},canyon:{title:'Canyon Storm',line:'Register to Canyon Storm',info:'Automatic Saturday – Tuesday',pausedInfo:'Paused in the game, so off unless you turn it on',auto:d=>[6,0,1,2].includes(d.getDay())&&!CANYON_STORM_PAUSED},wanted:{title:'Wanted Code',line:'Attack Wanted Code',info:'Off unless you turn it on',auto:()=>false},rampage:{title:'Rampage Bosses',line:'Attack Rampage Bosses',info:'Off unless you turn it on',auto:()=>false}};
-let dailyChoices={},choiceBusy=false;
+let dailyChoices={},choiceBusy=false,choicesLoaded=false;
 function weekKey(d){const m=new Date(d);m.setDate(m.getDate()-(m.getDay()||7)+1);return dayKey(m)}
 function reminderChoice(k,d){const v=dailyChoices[dayKey(d)]?.[k];return typeof v==='boolean'?v:null}
 function reminderOn(k,d){return reminderChoice(k,d)??REMINDERS[k].auto(d)}
@@ -443,7 +445,8 @@ function vsDay(d){const v=dailyChoices[dayKey(d)]?.vs_day;return d.getDay()&&v&&
 function vsLine(d){const v=vsDay(d),w=vsStrategy(d);return v?(v.mode==='push'?'Push day in VS':'Eco / Save day in VS')+(v.max?', max '+v.max+'M':''):w==='save'?'Eco / Save week in VS':w==='push'?'Push week in VS':''}
 function vsShort(d){const v=vsDay(d),w=vsStrategy(d);return v?'VS today: '+(v.mode==='push'?'Push':'Save')+(v.max?', max '+v.max+'M':''):'VS this week: '+(w==='push'?'Push':w==='save'?'Save':'not set yet')}
 function vsStrategy(d){return vsChoice(d)||automaticVsStrategy().strategy}
-async function loadDailyChoices(){if(!cloudReady||!isEditor||choiceBusy)return;try{const rows=await api('/rest/v1/daily_choices?select=day,choices&day=gte.'+weekKey(allianceNow()))||[];if(choiceBusy)return;const next=Object.fromEntries(rows.map(r=>[r.day,r.choices]));if(JSON.stringify(next)!==JSON.stringify(dailyChoices)){dailyChoices=next;renderReminders()}}catch(e){console.warn('Reminders failed to load',e)}}
+// visitors get only push or save, of this week and today (supabase-vs-plan.sql)
+async function loadDailyChoices(){if(!cloudReady||choiceBusy)return;const editor=isEditor;try{const rows=(editor?await api('/rest/v1/daily_choices?select=day,choices&day=gte.'+weekKey(allianceNow())):await api('/rest/v1/rpc/vs_plan',{method:'POST',body:'{}'}))||[];if(choiceBusy||editor!==isEditor)return;const next=Object.fromEntries(rows.map(r=>[r.day,r.choices]));if(!choicesLoaded||JSON.stringify(next)!==JSON.stringify(dailyChoices)){choicesLoaded=true;dailyChoices=next;renderReminders()}}catch(e){console.warn('Reminders failed to load',e)}}
 async function saveDailyChoice(day,key,value){
  const status=document.getElementById(key==='vs'||key==='vs_day'?'vsMsg':'reminderMsg');if(choiceBusy)return;choiceBusy=true;renderReminders();let text='',ok=false;
  try{await api('/rest/v1/rpc/set_daily_choice',{method:'POST',body:JSON.stringify({p_day:day,p_key:key,p_value:value})});const c={...dailyChoices[day]};if(value===null)delete c[key];else c[key]=value;dailyChoices[day]=c;ok=true;
@@ -460,7 +463,7 @@ function renderReminders(){
  const choice=vsChoice(d),auto=automaticVsStrategy(),now=vsStrategy(d),name={push:'Push in VS',save:'Save in VS'};
  put(vs,[['','Automatic'],['push','Push in VS'],['save','Save in VS']].map(([v,t])=>'<button type="button" class="secondary vs-choice'+(choice===v?' active':'')+'" data-vs="'+v+'" aria-pressed="'+(choice===v)+'">'+t+'</button>').join(''));
  document.getElementById('vsStrategyStatus').textContent=choice?'Chosen by an R4 for this week: '+name[now]+'. The prediction says: '+(auto.strategy?name[auto.strategy]:'nothing yet')+'.':auto.strategy?'Automatic: '+name[auto.strategy]+' · '+auto.reason:'No strategy is set yet. Choose Push or Save. '+auto.reason;document.getElementById('vsStrategyStatus').classList.toggle('vs-missing',!now);
- renderVsDays();window.renderOverview?.();
+ renderVsDays();renderDashboardVersus();window.renderOverview?.();
  if(focus){const x=focus.reminder?list.querySelector('[data-reminder="'+focus.reminder+'"]'):focus.vs!==undefined?vs.querySelector('[data-vs="'+focus.vs+'"]'):null;if(x&&x!==document.activeElement)x.focus()}
 }
 function renderVsDays(){

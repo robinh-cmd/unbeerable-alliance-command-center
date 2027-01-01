@@ -20,7 +20,8 @@
   const m=d=>MONTHS[d.getMonth()].slice(0,3);$('weekPill').textContent='Week '+isoWeek(today)+' · '+mon.getDate()+' '+m(mon)+' – '+sun.getDate()+' '+m(sun);
   const head=(first?'<span class="look-label">'+(first.at<=Date.now()?'Now':'Next up')+'</span><strong>'+esc(eventTitle(first.e))+'</strong><span>'+when(first.n,first.d)+', '+eventTimes(first.e.time)+'</span><b>'+(first.at<=Date.now()?'started':wait(first.at-Date.now()))+'</b>':'<span class="look-label">Next up</span><span>No events planned in the next two weeks</span>');
   let chips='<h2>'+dateText(today)+'</h2>';
-  if(isEditor){chips+='<span>'+esc(vsShort(today))+'</span>'}
+  // push or save is in the Versus box; without a match it stays here
+  if(isEditor&&$('dashboardVersus').hidden)chips+='<span>'+esc(vsShort(today))+'</span>';
   const line=(time,name,tag)=>'<li><span>'+esc(time)+'</span><strong>'+esc(name)+'</strong><em>'+esc(tag)+'</em></li>';
   const now=Date.now();let rows=eventsForDate(today).filter(e=>!(first&&first.n===0&&e===first.e)).map(e=>{const at=moment(today,e.time);return line(eventTimes(e.time),short(e),at+HOUR/2<=now?'Done':at<=now?'Now':wait(at-now))}).join('');
   const todays=trainsOf(today),tr=todays.find(t=>t.at>Date.now()),tm=dayAt(1),next1=tr||(tm.getDay()!==1?trainsOf(tm)[0]:null);
