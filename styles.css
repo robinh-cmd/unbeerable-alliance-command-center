@@ -328,3 +328,6 @@ body.booting .page.active{position:relative;min-height:100vh;visibility:hidden}b
 .past-weeks{margin:14px 0 0;padding:0;list-style:none;font-size:13px}.past-weeks li{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:10px;padding:9px 0;border-top:1px solid var(--border)}.past-weeks span,.past-weeks em{color:var(--muted);font-style:normal}.past-weeks em{text-align:right}
 @media(max-width:560px){.place-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.day-bars{gap:5px}.day-bars b{font-size:11px}.score-bar .look-pills{gap:6px}}
 .progress-head .pill{flex:none;white-space:nowrap}
+/* alliance strength as a summary on top of Ranking (visitors) */
+#ranking #strengthBox{margin-bottom:22px}#ranking #strengthBox .look-head{margin-top:0}
+@media(max-width:650px){#ranking .strength.dashboard-top-grid{gap:0;padding:4px 16px}#ranking .strength .metric{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:1px 12px;padding:10px 0}#ranking .strength .metric+.metric{border-top:1px solid var(--border)}#ranking .strength .metric strong{margin:0;font-size:20px;text-align:right}#ranking .strength .metric small{display:none}#ranking .strength .metric-change{grid-column:1/-1;margin:0;text-align:right}}
