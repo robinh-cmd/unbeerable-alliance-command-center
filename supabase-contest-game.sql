@@ -1,11 +1,11 @@
 -- The contest takes its scores from the game sync instead of Discord screenshots (Robin, 2 Jan 2027).
--- No Discord, no Google Vision, so nothing that can cost money. Run once in Supabase, safe to run again.
+-- No Google Vision any more, so nothing that can cost money. Run once in Supabase, safe to run again.
 -- After running supabase-contest.sql again, run this one after it.
 --   * lastwar.vs_day_scores (net_sync.py) has the exact points of everyone in the alliance per VS day. A day counts
 --     once it was read at most 15 minutes before its end (02:00 UTC); the sync runs 5 minutes before it, and the
 --     next run reads the final points again.
---   * push or eco: a rule saved on the Competition page wins, then the day's choice in Today's Schedule. No rule
---     yet = only the minimum counts.
+--   * push or eco: a rule saved on the Competition page wins, then the line in Discord #reezor-contest (text only, read
+--     by the Edge Function contest-sync), then the day's choice in Today's Schedule. No rule yet = only the minimum counts.
 --   * Players are followed by their game id, so a changed name follows too.
 begin;
 -- a copy of how it was, in case we want to go back
@@ -99,7 +99,7 @@ returns jsonb
 language plpgsql security definer
 set search_path = ''
 as $$
-declare r public.contest_rounds; d record; e public.contest_days; c jsonb; v_mode text; v_cap bigint; v_source text; n int; v_seen timestamptz; days jsonb := '[]';
+declare r public.contest_rounds; d record; e public.contest_days; g record; c jsonb; v_mode text; v_cap bigint; v_source text; n int; v_seen timestamptz; days jsonb := '[]';
 begin
   perform pg_advisory_xact_lock(7203);
   for r in select * from public.contest_rounds where end_date >= (now() at time zone 'UTC')::date - 14 loop
@@ -129,7 +129,10 @@ begin
       -- days checked by hand or read from Discord stay as they were (set from_game = true on such a day to take the game's scores)
       if found and (e.source = 'manual' or (e.source = 'discord' and not e.from_game)) then continue; end if;
       select x.choices -> 'vs_day' into c from public.daily_choices x where x.day = d.day;
+      select m.mode, m.cap into g from public.contest_messages m where m.round_id = r.id and m.day = d.day and m.status = 'ok' and (m.mode is not null or m.cap is not null)
+        order by m.posted_at desc limit 1;
       if e.source = 'editor' then v_mode := e.mode; v_cap := e.cap; v_source := 'editor';
+      elsif g.mode is not null or g.cap is not null then v_mode := g.mode; v_cap := g.cap; v_source := 'game';
       elsif c ->> 'mode' in ('push', 'save') then
         v_mode := case c ->> 'mode' when 'save' then 'eco' else 'push' end; v_cap := round((c ->> 'max')::numeric * 1000000)::bigint; v_source := 'game';
       elsif e.source = 'discord' then v_mode := e.mode; v_cap := e.cap; v_source := 'discord';
@@ -155,12 +158,12 @@ begin
       v_seen := greatest(v_seen, d.seen);
     end loop;
   end loop;
-  update public.contest_sync set last_ok = v_seen, last_error = null where id = 1 and v_seen is not null and (last_ok is distinct from v_seen or last_error is not null);
+  update public.contest_sync set last_ok = v_seen where id = 1 and v_seen is not null and last_ok is distinct from v_seen;
   return jsonb_build_object('changed', days);
 end $$;
 revoke all on function public.contest_from_game() from public, anon, authenticated;
 
--- the button on the page: no Discord any more
+-- the button on the page
 drop function if exists public.contest_sync_now();
 create function public.contest_sync_now() returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -179,10 +182,13 @@ from (values ('Dråks', 'Drâks'), ('Manu', 'Mαɳυ'), ('DONKA', 'ᗪOᑎKᗩ')
 join public.alliance_members m on m.name = x.new join lastwar.member_links l on l.member_id = m.id
 where p.round_id = 1 and p.name = x.old and p.game_uid is null;
 
--- stop reading Discord; look at our own database instead
-select cron.unschedule(jobid) from cron.job where jobname in ('contest-sync', 'contest-from-game');
+-- every 5 minutes: our own database, and a minute before it the text in Discord
+select cron.unschedule(jobid) from cron.job where jobname in ('contest-sync', 'contest-from-game', 'contest-discord-text');
+select cron.schedule('contest-discord-text', '4-59/5 * * * *', $$
+  select net.http_post(url := 'https://dznwbouaslgmdzfjglcm.supabase.co/functions/v1/contest-sync',
+                       body := '{}'::jsonb, headers := '{"Content-Type": "application/json"}'::jsonb, timeout_milliseconds := 30000)
+$$);
 select cron.schedule('contest-from-game', '*/5 * * * *', 'select public.contest_from_game()');
-update public.contest_sync set last_ok = null, last_error = null where id = 1;
 select public.contest_from_game();
 notify pgrst, 'reload schema';
 commit;

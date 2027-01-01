@@ -1,5 +1,5 @@
 // Competition page (public, also before login): ReezOr's VS contest.
-// Scores come from the game sync, push or eco from Today's Schedule or from the day rules here
+// Scores come from the game sync, push or eco from the text in Discord #reezor-contest, Today's Schedule or the day rules here
 // (see supabase-contest-game.sql). This page only reads,
 // except for editors, who can fix scores and names.
 (() => {
@@ -149,9 +149,10 @@ ${S.ignored.length ? `<div class="cmp-ignored">${toFix.length ? '<b>Not in this 
 <label>Mode<select data-rule-mode><option value="">Choose…</option><option value="push">Push</option><option value="eco">Eco</option></select></label><label>Max (M)<input data-rule-cap inputmode="decimal" placeholder="eco: ${M(r.eco_cap).replace('M', '')}"></label><button type="button" class="secondary" data-rule-save="${pick ? '' : day}">Save</button></div>`;
     const open = S.days.filter(noRule).map(d => d.day), vsNow = vsDays(r).filter(d => d <= t).pop();
     const todo = editor() && open.length ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">TO DO</span><h3>Push or eco?</h3></div></div>
-<p class="muted small">The scores are in, but no rule. Until you choose, only the minimum of ${M(r.min_points)} counts. You can also set it the same day in Today’s Schedule, then it comes here by itself.</p>${open.map(d => form(d)).join('')}</article>` : '';
+<p class="muted small">The scores are in, but no rule. Write it in Discord #reezor-contest, e.g. <code>${DOW[new Date(open[0] + 'T12:00:00Z').getUTCDay()]} ${+open[0].slice(8)} eco 10m max</code>, or choose it here. Until then only the minimum of ${M(r.min_points)} counts.</p>${open.map(d => form(d)).join('')}</article>` : '';
     const tools = editor() ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">EDITORS</span><h3>Scores from the game</h3></div><button type="button" class="secondary" id="cmpSyncNow">Update now</button></div>
-<p class="muted small">The nightly sync reads everybody’s VS points just before the game day ends. Scores from: ${S.sync?.last_ok ? ago(S.sync.last_ok) : 'not yet'}. “Update now” takes the newest sync and the newest day rules.</p>
+<p class="muted small">The nightly sync reads everybody’s VS points just before the game day ends. Scores from: ${S.sync?.last_ok ? ago(S.sync.last_ok) : 'not yet'}. </p>
+<p class="muted small">Push or eco: from the text in Discord #reezor-contest, read every 5 minutes (last ${ago(S.sync?.last_run)}). No pictures needed. Or choose it in Today’s Schedule or under “Day rules”.${S.sync?.last_error ? ` <span class="bad">Discord error: ${h(S.sync.last_error)}</span>` : ''}</p>
 <details><summary>Day rules and rounds</summary>${form(vsNow, true)}${newRoundForm()}</details></article>` : '';
     const section = (title, items, cls, empty, total = items.length) => `<div class="look-head"><h2>${title}</h2><span>${total > items.length ? `latest ${items.length} of ${total}` : total}</span></div><div class="cmp-grid ${cls}">${items.map(playerCard).join('') || `<p class="muted">${empty}</p>`}</div>`;
     root.innerHTML = `<div class="cmp">
