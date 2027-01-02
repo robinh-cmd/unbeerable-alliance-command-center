@@ -6,6 +6,7 @@
 --     next run reads the final points again.
 --   * push or eco: a rule saved on the Competition page wins, then the line in Discord #reezor-contest (text only, read
 --     by the Edge Function contest-sync), then the day's choice in Today's Schedule. No rule yet = only the minimum counts.
+--   * Friday and Saturday are neutral: no push or eco and no maximum, whatever is written, only the minimum.
 --   * Players are followed by their game id, so a changed name follows too.
 begin;
 -- a copy of how it was, in case we want to go back
@@ -25,7 +26,9 @@ language sql stable security invoker set search_path = '' as $$
   with r as (select * from public.contest_rounds where id = p_round),
   d as (
     select cd.day, cd.mode, cd.source, cd.complete, cd.from_game,
-           case when cd.mode = 'eco' then coalesce(cd.cap, r.eco_cap) else cd.cap end as cap,
+           -- Friday and Saturday are neutral: never a maximum, only the minimum (Robin, 2 Jan 2027)
+           case when extract(dow from cd.day) in (5, 6) then null
+                when cd.mode = 'eco' then coalesce(cd.cap, r.eco_cap) else cd.cap end as cap,
            r.min_points
     from public.contest_days cd, r
     where cd.round_id = p_round and cd.day between r.start_date and r.end_date

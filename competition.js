@@ -26,13 +26,16 @@
   // the game's day changes at 02:00 UTC = 03:00 CET
   const todayISO = () => new Date(Date.now() - 72e5).toISOString().slice(0, 10);
   const vsDays = r => { const out = []; for (let d = new Date(r.start_date + 'T12:00:00Z'); d <= new Date(r.end_date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay()) out.push(d.toISOString().slice(0, 10)); return out; };
+  // Friday and Saturday are neutral: no maximum, only the minimum (contest_standings does the same)
+  const neutral = day => [5, 6].includes(new Date(day + 'T12:00:00Z').getUTCDay());
   const ruleFor = day => {
     const r = S.round, d = S.days.find(x => x.day === day);
     if (!d) return null;
+    if (neutral(day)) return { mode: 'neutral', cap: null, min: r.min_points, d };
     const cap = d.mode === 'eco' ? (d.cap || r.eco_cap) : d.cap;
     return { mode: d.mode || 'push', cap, min: r.min_points, d };
   };
-  const noRule = d => d.from_game && !d.mode && !d.cap;
+  const noRule = d => d.from_game && !d.mode && !d.cap && !neutral(d.day);
   const reason = p => {
     if (p.status !== 'out') return '';
     if (p.out_reason === 'over') return `${full(p.out_points)}, over ${M(p.out_limit)}`;
@@ -96,7 +99,7 @@ ${open ? detail(p) : ''}`;
       else if (s.points < rule.min) { verdict = `Under ${M(rule.min)}`; cls = 'bad'; }
       else if (rule.cap && s.points > rule.cap) { verdict = `Over ${M(rule.cap)}`; cls = 'bad'; }
       else { verdict = 'OK'; cls = 'ok'; }
-      const tag = rule ? noRule(rule.d) ? 'Not set yet' : (rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push') : '';
+      const tag = rule ? noRule(rule.d) ? 'Not set yet' : (rule.mode === 'neutral' ? 'Neutral' : rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push') : '';
       const edit = editor() && rule ? `<span class="cmp-edit"><input aria-label="Points ${dt(day)}" data-score="${day}" inputmode="numeric" value="${s ? s.points : ''}" placeholder="points"><button type="button" class="secondary" data-save-score="${day}">Save</button><button type="button" class="secondary" data-excuse="${day}">${ex ? 'Remove excuse' : 'Excuse'}</button></span>` : '';
       return `<tr><td class="nowrap">${dt(day)}</td><td class="nowrap">${h(tag)}</td><td>${s ? full(s.points) : '—'}${s?.suspect ? ' <span class="cmp-flag" title="Out of order with the ranks around it: check the screenshot">?</span>' : ''}${s?.edited ? ' <span class="cmp-flag" title="Changed by an editor">✎</span>' : ''}</td><td class="${cls}">${h(verdict)}</td>${editor() ? `<td>${edit}</td>` : ''}</tr>`;
     }).join('');
@@ -120,7 +123,7 @@ ${open ? detail(p) : ''}`;
     const dayBox = day => {
       const rule = ruleFor(day);
       const open = rule && noRule(rule.d), cls = !rule ? (day < t ? 'missing' : 'future') : open ? 'missing' : rule.mode;
-      const label = !rule ? (day < t ? 'No scores yet' : day === t ? 'Today, until 03:00 CET' : '') : open ? (editor() ? 'Push or eco?' : 'No limit yet') : rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push';
+      const label = !rule ? (day < t ? 'No scores yet' : day === t ? 'Today, until 03:00 CET' : neutral(day) ? 'Neutral' : '') : rule.mode === 'neutral' ? 'Neutral' : open ? (editor() ? 'Push or eco?' : 'No limit yet') : rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push';
       const wait = rule && rule.d.source !== 'manual' && !rule.d.rows_read ? '<em>No scores yet</em>' : '';
       return `<div class="cmp-day ${cls}${day === t ? ' today' : ''}" title="${rule?.d?.rows_read ? rule.d.rows_read + ' players read' : ''}"><b>${dt(day)}</b><span>${h(label)}</span>${wait}</div>`;
     };
@@ -146,9 +149,9 @@ ${toFix.length ? `<p class="muted small">Pick who it is, or “New player” if 
 ${toFix.map(u => `<div class="cmp-unmatched"><span>${dt(u.day)} · #${u.rank} · <b>${h(u.raw_name || '(no name)')}</b> · ${full(u.points)}</span>
 <div class="cmp-link"><label><input type="checkbox" data-misread="${u.day}|${u.rank}"${S.misread.has(u.day + '|' + u.rank) ? ' checked' : ''}>Only misread, don’t save this name</label><select data-link="${u.day}|${u.rank}" data-raw="${h(u.raw_name || '')}" aria-label="Who is ${h(u.raw_name || 'this')}?"><option value="">Who is it?</option>${S.ignoredOk && ignoreKey(u.raw_name) ? '<option value="new">New player, not in this round</option>' : ''}${[...list].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.player_id}">${h(p.name)}</option>`).join('')}</select></div></div>`).join('')}
 ${S.ignored.length ? `<div class="cmp-ignored">${toFix.length ? '<b>Not in this round</b>' : ''}<p class="muted small">New players. They don’t count in this round, and only R4s see this.</p>${S.ignored.map(x => `<span>${h(x.raw_name)}<button type="button" class="mini-btn" data-unignore="${h(x.name_norm)}" aria-label="Undo ${h(x.raw_name)}">Undo</button></span>`).join('')}</div>` : ''}</article>` : '';
-    const form = (day, pick) => `<div class="cmp-dayform" data-rule>${pick ? `<label>Day<select data-rule-day>${vsDays(r).map(d => `<option value="${d}"${d === day ? ' selected' : ''}>${dt(d)}</option>`).join('')}</select></label>` : `<b>${dt(day)}</b>`}
+    const form = (day, pick) => `<div class="cmp-dayform" data-rule>${pick ? `<label>Day<select data-rule-day>${vsDays(r).filter(d => !neutral(d)).map(d => `<option value="${d}"${d === day ? ' selected' : ''}>${dt(d)}</option>`).join('')}</select></label>` : `<b>${dt(day)}</b>`}
 <label>Mode<select data-rule-mode><option value="">Choose…</option><option value="push">Push</option><option value="eco">Eco</option></select></label><label>Max (M)<input data-rule-cap inputmode="decimal" placeholder="eco: ${M(r.eco_cap).replace('M', '')}"></label><button type="button" class="secondary" data-rule-save="${pick ? '' : day}">Save</button></div>`;
-    const open = S.days.filter(noRule).map(d => d.day), vsNow = vsDays(r).filter(d => d <= t).pop();
+    const open = S.days.filter(noRule).map(d => d.day), vsNow = vsDays(r).filter(d => d <= t && !neutral(d)).pop();
     const todo = editor() && open.length ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">TO DO</span><h3>Push or eco?</h3></div></div>
 <p class="muted small">The scores are in, but no rule. Write it in Discord #reezor-contest, e.g. <code>${DOW[new Date(open[0] + 'T12:00:00Z').getUTCDay()]} ${+open[0].slice(8)} eco 10m max</code>, or choose it here. Until then only the minimum of ${M(r.min_points)} counts.</p>${open.map(d => form(d)).join('')}</article>` : '';
     const tools = editor() ? `<article class="panel cmp-tools"><div class="panel-head"><div><span class="eyebrow">EDITORS</span><h3>Scores from the game</h3></div><button type="button" class="secondary" id="cmpSyncNow">Update now</button></div>
@@ -161,7 +164,7 @@ ${S.ignored.length ? `<div class="cmp-ignored">${toFix.length ? '<b>Not in this 
 <p class="cmp-totals"><b class="in">${counts.in}</b> still in${counts.check ? ` <b class="check">${counts.check}</b> to check` : ''} <b class="out">${counts.out}</b> out</p>
 <button type="button" class="secondary" id="cmpRules" aria-expanded="${S.rules}" aria-controls="cmpRulesText">${S.rules ? 'Hide rules' : 'Rules'}</button>
 ${S.rounds.length > 1 ? `<label class="cmp-round">Round<select id="cmpRound">${S.rounds.map(x => `<option value="${x.id}"${x.id === r.id ? ' selected' : ''}>${h(x.name)}</option>`).join('')}</select></label>` : ''}
-<ul class="cmp-rules" id="cmpRulesText"${S.rules ? '' : ' hidden'}><li>At least ${M(r.min_points)} every VS day.</li><li>Eco days: at most ${M(r.eco_cap)}, or the day's own limit.</li><li>Push days: no maximum, unless an R4 sets one.</li><li>One broken day means you are out.</li></ul></article>
+<ul class="cmp-rules" id="cmpRulesText"${S.rules ? '' : ' hidden'}><li>At least ${M(r.min_points)} every VS day.</li><li>Eco days: at most ${M(r.eco_cap)}, or the day's own limit.</li><li>Push days: no maximum, unless an R4 sets one.</li><li>Friday and Saturday are neutral: no maximum, only the ${M(r.min_points)}.</li><li>One broken day means you are out.</li></ul></article>
 <p class="muted small cmp-updated">${S.sync?.last_ok ? `Scores from the game, ${ago(S.sync.last_ok)}. ` : ''}Press a name to see each day.</p>
 ${S.error ? `<p class="cmp-error">${h(S.error)}</p>` : ''}
 ${todo}${unmatched}
