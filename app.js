@@ -264,7 +264,8 @@ async function initCloud(){try{await ensureAuth();const data=await readCloud();m
 let trainList={conductor:[],vip:[]},trainListReady=false;
 let trainTab='conductor',trainState={conductor:{next_member_id:null,cycle:1},vip:{next_member_id:null,cycle:1}},trainHistory=[];
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-function allianceNow(){const n=new Date();return new Date(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate(),12)}
+// today in the game: the day changes at 02:00 UTC = 03:00 CET (in the database: supabase-game-day.sql)
+function allianceNow(){const n=new Date(Date.now()-72e5);return new Date(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate(),12)}
 function mondayOf(offset=0){const d=allianceNow(),day=d.getDay()||7;d.setDate(d.getDate()-day+1+offset*7);return d}
 function isoDate(d){return d.toISOString().slice(0,10)}
 function currentWeekStart(){return isoDate(mondayOf(0))}

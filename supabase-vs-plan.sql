@@ -9,7 +9,7 @@ as $$
   select coalesce(jsonb_agg(jsonb_build_object('day', c.day, 'choices', jsonb_strip_nulls(jsonb_build_object(
            'vs',     case when c.day = t.monday then c.choices->'vs' end,
            'vs_day', case when c.day = t.today then c.choices->'vs_day' end)))), '[]'::jsonb)
-  from (select (now() at time zone 'UTC')::date as today, date_trunc('week', now() at time zone 'UTC')::date as monday) t
+  from (select ((now() - interval '2 hours') at time zone 'UTC')::date as today, date_trunc('week', (now() - interval '2 hours') at time zone 'UTC')::date as monday) t
   join public.daily_choices c on c.day in (t.monday, t.today);
 $$;
 revoke all on function public.vs_plan() from public, anon;
