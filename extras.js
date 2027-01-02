@@ -67,12 +67,12 @@
    const k1=key,k2=dayKey(sun),r=(await api('/rest/v1/contest_rounds?select=id,name,start_date,end_date&start_date=lte.'+k2+'&end_date=gte.'+k1+'&order=start_date.desc&limit=1'))?.[0];
    if(r){const s=await api('/rest/v1/rpc/contest_standings',{method:'POST',body:JSON.stringify({p_round:r.id})}),out=s.filter(p=>p.status==='out'&&p.out_day>=k1&&p.out_day<=k2).length;if(s.length)tile('Giveaway VS Contest',out+' out',s.filter(p=>p.status!=='out').length+' still in')}
   }catch(e){console.warn('Last week: contest failed',e)}
-  if(isEditor){const i=versusData.teams.findIndex(t=>(t.name||'').trim().toUpperCase()==='8EER');let w=0;if(i>=0)for(let x=1;x<=VERSUS_WEEKS&&resultFor(i,x);x++)w=x;if(w){const p=versusPairings(w).find(p=>p.a===i||p.b===i),won=resultFor(i,w)==='W';tile('Latest VS result',won?'Won':'Lost','week '+w+(p?' against '+esc(versusData.teams[p.a===i?p.b:p.a].name):''),won?'up':'down')}}
+  {const i=versusData.teams.findIndex(t=>(t.name||'').trim().toUpperCase()==='8EER');let w=0;if(i>=0)for(let x=1;x<=VERSUS_WEEKS&&resultFor(i,x);x++)w=x;if(w){const p=versusPairings(w).find(p=>p.a===i||p.b===i),won=resultFor(i,w)==='W';tile('Latest VS result',won?'Won':'Lost','week '+w+(p?' against '+esc(versusData.teams[p.a===i?p.b:p.a].name):''),won?'up':'down')}}
   $('lastWeekDates').textContent=shortDay(key)+' – '+shortDay(key,6);$('lastWeekTiles').innerHTML=tiles.join('');$('lastWeek').hidden=!tiles.length;
  }
  const growth=loadRosterGrowth;loadRosterGrowth=function(){loadLastWeek();if(!posts&&$('settings').classList.contains('active'))loadPosts();return growth.apply(this,arguments)};
  const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadLastWeek();if($('settings').classList.contains('active'))loadPosts();return r};
- const versus=renderVersus;renderVersus=function(){const r=versus.apply(this,arguments);weekAt=0;return r};
+ let tileFresh=false;const versus=renderVersus;renderVersus=function(){const r=versus.apply(this,arguments);weekAt=0;if(versusCloudLoaded&&!tileFresh){tileFresh=true;loadLastWeek()}return r};
 
  // --- Pictures to share: drawn here in the browser, nothing is uploaded -------------
  const box=document.createElement('div');box.className='modal-backdrop';box.id='imageModal';box.hidden=true;

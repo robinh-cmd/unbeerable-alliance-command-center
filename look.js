@@ -136,13 +136,13 @@
   const head=document.querySelector('#progressModal .modal-head');head.querySelector(':scope>.face')?.remove();head.insertAdjacentHTML('afterbegin',face(m,64));
   if(isEditor){const b=document.createElement('button');b.type='button';b.className='mini-btn progress-edit';b.textContent='Edit member';b.onclick=()=>{close();openMember(key)};$('progressSub').appendChild(b)}
  };
- // visitors: Ranking is first in the menu and the page they arrive on; R4s keep Dashboard first
+ // Dashboard is first in the menu and the page everyone arrives on; visitors have Ranking right after it
  const nav=document.querySelector('.nav'),item=id=>nav.querySelector('[data-page="'+id+'"]');let landed=!!location.hash;
  $('dashboardVersusOpen').onclick=()=>showPage('vs');
  // Alliance strength: on the dashboard for R4s, on top of Ranking for visitors
  const strength=$('strengthBox'),strengthHome=document.createComment('alliance strength');strength.before(strengthHome);
- function menuOrder(){if(isEditor){item('members').after(item('ranking'));strengthHome.after(strength)}else{nav.prepend(item('ranking'));$('ranking').prepend(strength)}}
- function land(){if(landed)return;landed=true;routing=true;try{showPage('ranking')}finally{routing=false}history.replaceState(null,'','#ranking')}
+ function menuOrder(){if(isEditor){item('members').after(item('ranking'));strengthHome.after(strength)}else{item('dashboard').after(item('ranking'));$('ranking').prepend(strength)}}
+ function land(){if(landed)return;landed=true;routing=true;try{showPage('dashboard')}finally{routing=false}history.replaceState(null,'','#dashboard')}
  {const s=readSession(SESSION_KEY);if(!s||s.user?.is_anonymous){menuOrder();land()}}
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
  const role=applyRole;applyRole=function(){const r=role.apply(this,arguments);loadFaces();renderOverview();drawRanking();menuOrder();markTab();if(!isEditor)land();return r};
