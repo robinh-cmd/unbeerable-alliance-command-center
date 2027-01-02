@@ -60,5 +60,16 @@
    return{tiles:'<div class="place-tiles">'+top+(data.week===addDays(gameDay(),-((new Date(gameDay()).getUTCDay()+6)%7))?rest:rest.replaceAll('this week','latest week'))+'</div>',more:section(data,m,'don',past||[])+section(data,m,'vs',past||[])};
   }catch(e){console.warn('Scores failed',e);return{tiles:'<div class="place-tiles">'+top+'</div>',more:'<section class="progress-section"><div class="train-empty">Donations and VS could not be loaded. Try again in a moment.</div></section>'}}
  }
+ // dashboard: troop types of the second and third squad, seen in rallies (only numbers, for everyone)
+ let troopsAt=0,troops=null;
+ function drawTroops(){
+  const box=document.getElementById('troopMore'),all=activeMembers().length;if(!box||!troops||!all)return;
+  box.innerHTML=[2,3].map(t=>{
+   const c=troops[t]||{},seen=Object.values(c).reduce((a,b)=>a+Number(b),0),rows=[['tank','Tank'],['air','Air'],['missile','Missile'],['mixed','Mixed']].map(([k,l])=>[k,l,Number(c[k])||0]).concat([['none','Not seen yet',Math.max(0,all-seen)]]).filter(x=>x[2]);
+   return '<h3>T'+t+'<span>'+seen+' of '+all+' members</span></h3><div class="troop-bar" aria-hidden="true">'+rows.map(x=>'<i class="troop-'+x[0]+'" style="flex-grow:'+x[2]+'"></i>').join('')+'</div><ul>'+rows.map(x=>'<li class="troop-'+x[0]+'"><span>'+x[1]+'</span><strong>'+x[2]+'</strong></li>').join('')+'</ul>'}).join('');
+ }
+ let troopsWait=0;
+ async function loadTroops(){drawTroops();clearTimeout(troopsWait);if(!cloudReady){troopsWait=setTimeout(loadTroops,1000);return}if(Date.now()-troopsAt<3e5)return;troopsAt=Date.now();try{troops=await api('/rest/v1/rpc/squad_type_counts',{method:'POST',body:'{}'})||{};drawTroops()}catch(e){console.warn('Troop types of T2 and T3 failed',e);troopsAt=Date.now()-24e4}}
+ window.renderTroops=loadTroops;
  window.memberScores={load,value,place,days,forMember,weekText,FMT,UNIT,gameDay,weeks:()=>list};
 })();
