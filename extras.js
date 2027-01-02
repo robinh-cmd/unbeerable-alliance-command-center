@@ -17,7 +17,7 @@
  const POSTS={
   daily:{title:'Today’s schedule',text:'Today’s events, the reminders, push or save and the shiny servers.',tpl:'daily_discord',when:p=>'Every day at '+cet(p.time_utc)},
   reminders:{title:'Event reminders',text:'A short message before an event starts.',when:p=>p.minutes+' minutes before each event with the Discord box ticked'},
-  train:{title:'Train list for next week',text:'All days with drivers and VIPs.',tpl:'train_discord',when:()=>'About 5 minutes after you generate next week, and again if the names change'},
+  train:{title:'Train list for next week',text:'All days with drivers and VIPs.',tpl:'train_discord',when:()=>'About 30 minutes after you generate next week, and again if the names change'},
   storm:{title:'Desert Storm strategy',text:'The battle plan of each team, in the Strategy channel.',tpl:'ds_discord',who:'No one is tagged',when:p=>p.hours+' hours before Team A and before Team B, when the teams are ready'}};
  const cet=t=>{const [h,m]=String(t).split(':').map(Number);return String((h+1)%24).padStart(2,'0')+':'+String(m).padStart(2,'0')+' CET'};
  const stamp=s=>s?new Date(Date.parse(s)+36e5).toLocaleString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' CET':'';
