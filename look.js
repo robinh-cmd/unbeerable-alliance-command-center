@@ -139,9 +139,7 @@
  // Dashboard is first in the menu and the page everyone arrives on; visitors have Ranking right after it
  const nav=document.querySelector('.nav'),item=id=>nav.querySelector('[data-page="'+id+'"]');let landed=!!location.hash;
  $('dashboardVersusOpen').onclick=()=>showPage('vs');
- // Alliance strength: on the dashboard for R4s, on top of Ranking for visitors
- const strength=$('strengthBox'),strengthHome=document.createComment('alliance strength');strength.before(strengthHome);
- function menuOrder(){if(isEditor){item('members').after(item('ranking'));strengthHome.after(strength)}else{item('dashboard').after(item('ranking'));$('ranking').prepend(strength)}}
+ function menuOrder(){item(isEditor?'members':'dashboard').after(item('ranking'))}
  function land(){if(landed)return;landed=true;routing=true;try{showPage('dashboard')}finally{routing=false}history.replaceState(null,'','#dashboard')}
  {const s=readSession(SESSION_KEY);if(!s||s.user?.is_anonymous){menuOrder();land()}}
  const cloud=cloudUI;cloudUI=function(){const r=cloud.apply(this,arguments);loadFaces();return r};
