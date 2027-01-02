@@ -23,7 +23,8 @@
   const norm = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '').replace(/./gu, c => LOOKALIKE[c] ?? c);
   const ignoreKey = s => norm(s) || String(s || '').trim();
-  const todayISO = () => new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
+  // the game's day changes at 02:00 UTC = 03:00 CET
+  const todayISO = () => new Date(Date.now() - 72e5).toISOString().slice(0, 10);
   const vsDays = r => { const out = []; for (let d = new Date(r.start_date + 'T12:00:00Z'); d <= new Date(r.end_date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay()) out.push(d.toISOString().slice(0, 10)); return out; };
   const ruleFor = day => {
     const r = S.round, d = S.days.find(x => x.day === day);
@@ -119,7 +120,7 @@ ${open ? detail(p) : ''}`;
     const dayBox = day => {
       const rule = ruleFor(day);
       const open = rule && noRule(rule.d), cls = !rule ? (day < t ? 'missing' : 'future') : open ? 'missing' : rule.mode;
-      const label = !rule ? (day < t ? 'No scores yet' : '') : open ? (editor() ? 'Push or eco?' : 'No limit yet') : rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push';
+      const label = !rule ? (day < t ? 'No scores yet' : day === t ? 'Today, until 03:00 CET' : '') : open ? (editor() ? 'Push or eco?' : 'No limit yet') : rule.mode === 'eco' ? `Eco ≤${M(rule.cap)}` : rule.cap ? `Push ≤${M(rule.cap)}` : 'Push';
       const wait = rule && rule.d.source !== 'manual' && !rule.d.rows_read ? '<em>No scores yet</em>' : '';
       return `<div class="cmp-day ${cls}${day === t ? ' today' : ''}" title="${rule?.d?.rows_read ? rule.d.rows_read + ' players read' : ''}"><b>${dt(day)}</b><span>${h(label)}</span>${wait}</div>`;
     };
